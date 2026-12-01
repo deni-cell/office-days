@@ -1,0 +1,519 @@
+{
+ "decor": [
+  {
+   "id": "plant",
+   "name": "Desk Plant",
+   "price": 40,
+   "day": 1,
+   "flat": false,
+   "w": 60,
+   "h": 84
+  },
+  {
+   "id": "lamp",
+   "name": "Floor Lamp",
+   "price": 60,
+   "day": 1,
+   "flat": false,
+   "w": 48,
+   "h": 126
+  },
+  {
+   "id": "rug",
+   "name": "Cozy Rug",
+   "price": 80,
+   "day": 2,
+   "flat": true,
+   "w": 186,
+   "h": 114
+  },
+  {
+   "id": "beanbag",
+   "name": "Bean Bag",
+   "price": 90,
+   "day": 2,
+   "flat": false,
+   "w": 102,
+   "h": 78
+  },
+  {
+   "id": "monstera",
+   "name": "Big Monstera",
+   "price": 120,
+   "day": 3,
+   "flat": false,
+   "w": 90,
+   "h": 132
+  },
+  {
+   "id": "cattree",
+   "name": "Cat Tree",
+   "price": 150,
+   "day": 3,
+   "flat": false,
+   "w": 84,
+   "h": 138
+  },
+  {
+   "id": "bookshelf",
+   "name": "Bookshelf",
+   "price": 160,
+   "day": 3,
+   "flat": false,
+   "w": 114,
+   "h": 144
+  },
+  {
+   "id": "vinyl",
+   "name": "Vinyl Player",
+   "price": 180,
+   "day": 4,
+   "flat": false,
+   "w": 78,
+   "h": 96
+  },
+  {
+   "id": "fridge",
+   "name": "Mini Fridge",
+   "price": 200,
+   "day": 4,
+   "flat": false,
+   "w": 78,
+   "h": 108
+  },
+  {
+   "id": "fishtank",
+   "name": "Fish Tank",
+   "price": 240,
+   "day": 5,
+   "flat": false,
+   "w": 126,
+   "h": 108
+  },
+  {
+   "id": "neon",
+   "name": "Nona Neon Sign",
+   "price": 280,
+   "day": 5,
+   "flat": false,
+   "w": 138,
+   "h": 96
+  },
+  {
+   "id": "arcade",
+   "name": "Arcade Machine",
+   "price": 380,
+   "day": 6,
+   "flat": false,
+   "w": 84,
+   "h": 156
+  },
+  {
+   "id": "trophy",
+   "name": "Agency Trophy",
+   "price": 600,
+   "day": 7,
+   "flat": false,
+   "w": 66,
+   "h": 120
+  }
+ ],
+ "cat": {
+  "cw": 78,
+  "ch": 60
+ },
+ "outfits": {
+  "Edin": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "sunny",
+    "name": "Sunny Tee",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "cherry",
+    "name": "Cherry Tee",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "forest",
+    "name": "Forest Overshirt",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "varsity",
+    "name": "Varsity Jacket",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Gimi": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "midnight",
+    "name": "Midnight Hoodie",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "sky",
+    "name": "Sky Hoodie",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "denim",
+    "name": "Denim Jacket",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "velvet",
+    "name": "Velvet Cardigan",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Lav": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "cherry",
+    "name": "Cherry Tee",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "matcha",
+    "name": "Matcha Sweater",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "cream",
+    "name": "Cream Knit",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "camel",
+    "name": "Camel Coat",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Artan": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "cherry",
+    "name": "Cherry Tee",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "matcha",
+    "name": "Matcha Sweater",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "denim",
+    "name": "Denim Jacket",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "velvet",
+    "name": "Velvet Cardigan",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Veton": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "midnight",
+    "name": "Midnight Hoodie",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "sky",
+    "name": "Sky Hoodie",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "forest",
+    "name": "Forest Overshirt",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "varsity",
+    "name": "Varsity Jacket",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Medina": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "sunny",
+    "name": "Sunny Tee",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "cherry",
+    "name": "Cherry Tee",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "lavender",
+    "name": "Lavender Zip-up",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "gold",
+    "name": "Gold Drip Hoodie",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Ado": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "matcha",
+    "name": "Matcha Sweater",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "midnight",
+    "name": "Midnight Hoodie",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "lavender",
+    "name": "Lavender Zip-up",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "gold",
+    "name": "Gold Drip Hoodie",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ],
+  "Deni": [
+   {
+    "id": "default",
+    "name": "Everyday Look",
+    "price": 0,
+    "day": 1,
+    "tier": "Default"
+   },
+   {
+    "id": "sky",
+    "name": "Sky Hoodie",
+    "price": 40,
+    "day": 1,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "sunny",
+    "name": "Sunny Tee",
+    "price": 70,
+    "day": 2,
+    "tier": "Casual",
+    "final": false
+   },
+   {
+    "id": "cream",
+    "name": "Cream Knit",
+    "price": 140,
+    "day": 3,
+    "tier": "Mid",
+    "final": false
+   },
+   {
+    "id": "camel",
+    "name": "Camel Coat",
+    "price": 260,
+    "day": 5,
+    "tier": "Luxury",
+    "final": false
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 500,
+    "day": 6,
+    "tier": "High Class",
+    "final": true
+   }
+  ]
+ }
+}

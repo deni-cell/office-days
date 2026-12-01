@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Days</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Creepster&family=Fredoka:wght@600&family=Playfair+Display:wght@700&family=Anton&family=Quicksand:wght@600&family=Space+Mono:wght@700&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=21">
+</head>
+<body>
+<canvas id="world"></canvas>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div class="clock">☀️ <span id="hud-day">Day 1</span> · <span id="hud-goal">0/5 clients</span></div>
+  <div class="stats">
+    <div class="money">💰 <span id="hud-money">$0</span></div>
+    <div class="energy">⚡<div class="bar"><i id="hud-energy"></i></div></div>
+    <div class="energy water">💧<div class="bar"><i id="hud-water"></i></div></div>
+    <div class="energy hunger">🍔<div class="bar"><i id="hud-hunger"></i></div></div>
+    <div id="hud-curse" hidden></div>
+  </div>
+  <div id="projects"></div>
+  <div id="prompt" hidden></div>
+  <div id="toasts"></div>
+  <div id="dock"></div>
+  <div id="place-hint" hidden></div>
+</div>
+
+<!-- screens / modals -->
+<div id="screen" hidden></div>
+<div id="modal" hidden><div class="card" id="modal-card"></div></div>
+
+<script src="js/data.js?v=21"></script>
+<script src="js/minigames.js?v=21"></script>
+<script src="js/shop.js?v=21"></script>
+<script src="js/main.js?v=21"></script>
+</body>
+</html>

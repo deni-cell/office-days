@@ -1,0 +1,435 @@
+{
+ "scale": 3,
+ "frame": [
+  48,
+  64
+ ],
+ "npcs": {
+  "Edin": {
+   "sitX": 2331,
+   "sitY": 1296,
+   "kind": "back",
+   "talk": [
+    2400,
+    1305
+   ],
+   "talks": [
+    [
+     2400,
+     1305
+    ],
+    [
+     2468,
+     1492
+    ]
+   ],
+   "spot": [
+    2390,
+    1324
+   ],
+   "seat": "office 3, right seat",
+   "chair": {
+    "x": 2366,
+    "y": 1419
+   }
+  },
+  "Gimi": {
+   "sitX": 2146,
+   "sitY": 1296,
+   "kind": "back",
+   "talk": [
+    2215,
+    1305
+   ],
+   "talks": [
+    [
+     2215,
+     1305
+    ],
+    [
+     2148,
+     1492
+    ]
+   ],
+   "spot": [
+    2201,
+    1324
+   ],
+   "seat": "office 3, left seat",
+   "chair": {
+    "x": 2181,
+    "y": 1419
+   }
+  },
+  "Lav": {
+   "sitX": 285,
+   "sitY": 1302,
+   "kind": "back",
+   "talk": [
+    452,
+    1484
+   ],
+   "talks": [
+    [
+     452,
+     1484
+    ],
+    [
+     500,
+     1335
+    ]
+   ],
+   "spot": [
+    455,
+    1478
+   ],
+   "seat": "office 1, CEO seat (Clawd figurine)",
+   "chair": {
+    "x": 326,
+    "y": 1425
+   }
+  },
+  "Artan": {
+   "sitX": 411,
+   "sitY": 868,
+   "kind": "side",
+   "talk": [
+    588,
+    1012
+   ],
+   "talks": [
+    [
+     588,
+     1012
+    ],
+    [
+     484,
+     1084
+    ]
+   ],
+   "spot": [
+    587,
+    1028
+   ],
+   "seat": "left cluster, bottom-right chair"
+  },
+  "Veton": {
+   "sitX": 70,
+   "sitY": 746,
+   "kind": "side",
+   "talk": [
+    44,
+    884
+   ],
+   "talks": [
+    [
+     44,
+     884
+    ],
+    [
+     148,
+     804
+    ],
+    [
+     108,
+     822
+    ]
+   ],
+   "spot": [
+    68,
+    860
+   ],
+   "seat": "left cluster, top-left chair"
+  },
+  "Medina": {
+   "sitX": 155,
+   "sitY": 1156,
+   "kind": "side",
+   "talk": [
+    404,
+    1324
+   ],
+   "talks": [
+    [
+     404,
+     1324
+    ]
+   ],
+   "spot": [
+    120,
+    1344
+   ],
+   "seat": "office 1, top seat (pink keyboard)"
+  },
+  "Ado": {
+   "sitX": 70,
+   "sitY": 868,
+   "kind": "side",
+   "talk": [
+    44,
+    1012
+   ],
+   "talks": [
+    [
+     44,
+     1012
+    ],
+    [
+     148,
+     1084
+    ],
+    [
+     108,
+     1068
+    ]
+   ],
+   "spot": [
+    74,
+    1075
+   ],
+   "seat": "left cluster, bottom-left chair"
+  },
+  "Deni": {
+   "sitX": 1279,
+   "sitY": 1287,
+   "kind": "back",
+   "talk": [
+    1260,
+    1492
+   ],
+   "talks": [
+    [
+     1260,
+     1492
+    ],
+    [
+     1350,
+     1316
+    ]
+   ],
+   "spot": [
+    1137,
+    1445
+   ],
+   "seat": "office 2",
+   "chair": {
+    "x": 1316,
+    "y": 1410
+   }
+  }
+ },
+ "doors": [
+  {
+   "id": "office1",
+   "kind": "slide",
+   "panels": [
+    [
+     550,
+     1197,
+     638,
+     1290
+    ]
+   ]
+  },
+  {
+   "id": "office2",
+   "kind": "slide",
+   "panels": [
+    [
+     1014,
+     1197,
+     1098,
+     1290
+    ]
+   ]
+  },
+  {
+   "id": "kitchen",
+   "kind": "slide",
+   "panels": [
+    [
+     1870,
+     513,
+     1937,
+     633
+    ]
+   ]
+  },
+  {
+   "id": "lounge",
+   "kind": "split",
+   "panels": [
+    [
+     1646,
+     273,
+     1736,
+     317
+    ],
+    [
+     1757,
+     273,
+     1843,
+     317
+    ]
+   ]
+  },
+  {
+   "id": "entrance",
+   "kind": "split",
+   "panels": [
+    [
+     2210,
+     0,
+     2299,
+     17
+    ],
+    [
+     2322,
+     0,
+     2408,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "office3",
+   "kind": "up",
+   "panels": [
+    [
+     1862,
+     1175,
+     1874,
+     1286
+    ]
+   ]
+  },
+  {
+   "id": "wc1",
+   "kind": "up",
+   "panels": [
+    [
+     2251,
+     803,
+     2261,
+     873
+    ]
+   ]
+  },
+  {
+   "id": "wc2",
+   "kind": "up",
+   "panels": [
+    [
+     2251,
+     997,
+     2261,
+     1079
+    ]
+   ]
+  }
+ ],
+ "table": {
+  "x": 2046,
+  "y": 398
+ },
+ "whiteboard": {
+  "x": 1884,
+  "y": 1321,
+  "base": 1492
+ },
+ "coffeeMachine": {
+  "x": 1996,
+  "y": 630
+ },
+ "curse": {
+  "x": 1645,
+  "y": 1410,
+  "cx": 1751,
+  "glowY": 1486
+ },
+ "clientSeats": [
+  {
+   "x": 2155,
+   "y": 372
+  },
+  {
+   "x": 2293,
+   "y": 372
+  }
+ ],
+ "breakSpots": [
+  {
+   "x": 2018,
+   "y": 604,
+   "label": "getting a coffee \u2615",
+   "face": 0
+  },
+  {
+   "x": 2575,
+   "y": 604,
+   "label": "getting water \ud83d\udca7",
+   "face": 2
+  },
+  {
+   "x": 420,
+   "y": 660,
+   "label": "getting water \ud83d\udca7",
+   "face": 1
+  },
+  {
+   "x": 2350,
+   "y": 852,
+   "label": "in the bathroom \ud83d\udebd",
+   "face": 2,
+   "wc": "f"
+  },
+  {
+   "x": 2350,
+   "y": 1044,
+   "label": "in the bathroom \ud83d\udebd",
+   "face": 2,
+   "wc": "m"
+  },
+  {
+   "x": 2004,
+   "y": 604,
+   "label": "chilling in the kitchen",
+   "face": 2
+  },
+  {
+   "x": 2420,
+   "y": 372,
+   "label": "chilling in the kitchen",
+   "face": 0
+  },
+  {
+   "x": 1030,
+   "y": 140,
+   "label": "by the ping pong table \ud83c\udfd3",
+   "face": 2
+  },
+  {
+   "x": 1745,
+   "y": 520,
+   "label": "stretching their legs",
+   "face": 0
+  }
+ ],
+ "clientFemale": [
+  true,
+  true,
+  true,
+  false,
+  true,
+  false,
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  false,
+  false
+ ],
+ "clients": 14
+}
