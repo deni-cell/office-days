@@ -88,15 +88,21 @@ const PATTERNS = {
     for (let i = 0; i < 500; i++) { x.fillStyle = ["#58a94c", "#7fd06c", "#4f9a44", "#93dc7a"][Math.floor(r() * 4)]; x.fillRect(Math.floor(r() * (w - 3)), Math.floor(r() * (h - 8)), 3, 4 + Math.floor(r() * 5)); }
     for (let i = 0; i < 7; i++) { const fx = 8 + r() * (w - 16), fy = 8 + r() * (h - 16); x.fillStyle = i % 2 ? "#fff6c4" : "#ffd0e0"; x.fillRect(fx - 3, fy, 9, 3); x.fillRect(fx, fy - 3, 3, 9); x.fillStyle = "#f2b63c"; x.fillRect(fx, fy, 3, 3); }
   }),
-  carpet: () => tileCanvas(64, 64, (x) => {
-    x.fillStyle = "#7a3fb0"; x.fillRect(0, 0, 64, 64);
-    x.fillStyle = "#9558cc"; for (let i = 0; i < 16; i++) { x.fillRect(32 - i * 2, i * 2, i * 4 || 2, 2); x.fillRect(32 - i * 2, 62 - i * 2, i * 4 || 2, 2); }
-    x.fillStyle = "#f2c14e"; x.fillRect(29, 29, 6, 6); x.fillRect(0, 0, 3, 3); x.fillRect(61, 0, 3, 3); x.fillRect(0, 61, 3, 3); x.fillRect(61, 61, 3, 3);
+  carpet: () => tileCanvas(128, 128, (x) => {           // deep plum velvet, a faint woven lattice
+    x.fillStyle = "#3e2154"; x.fillRect(0, 0, 128, 128);
+    const r = rng(9);
+    for (let i = 0; i < 1400; i++) { x.fillStyle = r() < 0.5 ? "rgba(255,255,255,.035)" : "rgba(0,0,0,.07)"; x.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 1, 2); }
+    x.fillStyle = "rgba(240,200,130,.09)";
+    for (let i = 0; i < 128; i++) { x.fillRect(i, i, 1, 1); x.fillRect(127 - i, i, 1, 1); x.fillRect((i + 64) % 128, i, 1, 1); x.fillRect((191 - i) % 128, i, 1, 1); }
   }),
-  goldfloor: () => tileCanvas(96, 96, (x) => {
-    const g = x.createLinearGradient(0, 0, 96, 96); g.addColorStop(0, "#ffe27a"); g.addColorStop(0.5, "#f5b83a"); g.addColorStop(1, "#ffd95e");
-    x.fillStyle = g; x.fillRect(0, 0, 96, 96); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(10, 10, 16, 4); x.fillRect(10, 10, 4, 16);
-    x.fillStyle = "#b47a18"; x.fillRect(0, 0, 96, 3); x.fillRect(0, 0, 3, 96);
+  goldfloor: () => tileCanvas(128, 128, (x) => {         // brushed champagne gold, big tiles
+    const g = x.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, "#dcb86a"); g.addColorStop(0.5, "#c39a4e"); g.addColorStop(1, "#d3ac5f");
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const r = rng(31);
+    for (let i = 0; i < 90; i++) { x.fillStyle = r() < 0.5 ? "rgba(255,240,205,.10)" : "rgba(90,60,20,.08)"; x.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 10 + Math.floor(r() * 40), 1); }
+    x.fillStyle = "rgba(255,248,220,.10)"; x.beginPath(); x.moveTo(0, 70); x.lineTo(70, 0); x.lineTo(100, 0); x.lineTo(0, 100); x.fill();   // a soft sheen
+    x.fillStyle = "#7d5c26"; x.fillRect(0, 0, 128, 2); x.fillRect(0, 0, 2, 128);
+    x.fillStyle = "rgba(255,240,205,.28)"; x.fillRect(2, 2, 126, 1); x.fillRect(2, 2, 1, 126);
   }),
   brick: () => tileCanvas(96, 48, (x) => {
     x.fillStyle = "#e9dcc8"; x.fillRect(0, 0, 96, 48);
@@ -167,9 +173,24 @@ const Office = {
         else { x.fillStyle = st.c ? `rgb(${st.c})` : base; x.fillRect(x0, y0, w, h); }
       };
       const ink = "#2b2230";
-      if (kind === "floor") {
+      if (kind === "floor" && st.fx && typeof FLOOR_FX !== "undefined") {   // a corner of the real floor, at half size
+        const im = x.createImageData(W, H), o = [0, 0, 0];
+        for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+          FLOOR_FX[st.fx](xx * 2 + 1000, yy * 2 + 600, o);
+          const q = (yy * W + xx) * 4; im.data[q] = o[0]; im.data[q + 1] = o[1]; im.data[q + 2] = o[2]; im.data[q + 3] = 255;
+        }
+        x.putImageData(im, 0, 0);
+      } else if (kind === "floor") {
         paint(0, 0, W, H);
         if (!st.pat) { x.fillStyle = "rgba(0,0,0,.14)"; for (let i = 1; i < 3; i++) { x.fillRect(i * 32 - 1, 0, 2, H); x.fillRect(0, i * 24 - 1, W, 2); } }
+      } else if (kind === "wall" && st.fx && typeof WALL_FX !== "undefined") {   // a little piece of wall, trim and all
+        x.fillStyle = "rgb(203,202,208)"; x.fillRect(0, 0, W, H);
+        const im = x.createImageData(W, 50), o = [0, 0, 0];
+        for (let yy = 0; yy < 50; yy++) for (let xx = 0; xx < W; xx++) {
+          WALL_FX[st.fx](xx + 300, yy + 300, yy, 50, xx, W, o);
+          const q = (yy * W + xx) * 4; im.data[q] = o[0]; im.data[q + 1] = o[1]; im.data[q + 2] = o[2]; im.data[q + 3] = 255;
+        }
+        x.putImageData(im, 0, 0); x.fillStyle = ink; x.fillRect(0, 48, W, 4);
       } else if (kind === "wall") {
         x.fillStyle = "rgb(203,202,208)"; x.fillRect(0, 0, W, H); paint(0, 0, W, 50);
         x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(0, 0, W, 4); x.fillStyle = ink; x.fillRect(0, 48, W, 4);
@@ -200,6 +221,26 @@ const Office = {
     }
     return Office.mask = { kind, shade, blend, base, W, H };
   },
+  // the shape of every wall: for each wall pixel, how far down its wall it is (and how tall that wall is), how far along
+  // (and how wide). Lets each wall get its own crown, rail, panels and skirting that fit it exactly.
+  wallGeo() {
+    if (Office.wgeo) return Office.wgeo;
+    const { kind, W, H } = Office.ensure(), n = W * H;
+    const up = new Uint16Array(n), vh = new Uint16Array(n), left = new Uint16Array(n), hw = new Uint16Array(n);
+    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
+      if (kind[y * W + x] !== 2) continue;
+      let e = y; while (e < H && kind[e * W + x] === 2) e++;
+      for (let k = y; k < e; k++) { up[k * W + x] = k - y; vh[k * W + x] = e - y; }
+      y = e;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (kind[y * W + x] !== 2) continue;
+      let e = x; while (e < W && kind[y * W + e] === 2) e++;
+      for (let k = x; k < e; k++) { left[y * W + k] = k - x; hw[y * W + k] = e - x; }
+      x = e;
+    }
+    return Office.wgeo = { up, vh, left, hw };
+  },
   kindAt(x, y) { const m = Office.ensure(); x = Math.floor(x); y = Math.floor(y); return m && x >= 0 && y >= 0 && x < m.W && y < m.H ? m.kind[y * m.W + x] : 0; },
   share(r, kinds) {                    // how much of a rectangle lies on these kinds of pixel (0..1)
     let hit = 0, all = 0;
@@ -220,16 +261,20 @@ const Office = {
     const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(Office.base, 0, 0);
     const img = cx.getImageData(0, 0, W, H), d = img.data, { kind, shade, blend } = Office.mask, fref = Office.data.ref.floor;
     const F = Office.def("floor", st.floor), Wl = Office.def("wall", st.wall), D = Office.def("desk", st.desk);
-    const plan = [null, F, Wl, D].map((s) => s && (s.c || s.pat) ? { c: s.c, p: s.pat ? Office.pattern(s.pat) : null } : null);
+    const plan = [null, F, Wl, D].map((s) => s && (s.c || s.pat || s.fx) ? { c: s.c, p: s.pat ? Office.pattern(s.pat) : null } : null);
+    const wfx = Wl && Wl.fx && typeof WALL_FX !== "undefined" ? WALL_FX[Wl.fx] : null, wg = wfx ? Office.wallGeo() : null, o = [0, 0, 0];
+    const ffx = F && F.fx && typeof FLOOR_FX !== "undefined" ? FLOOR_FX[F.fx] : null;
     for (let y = 0, i = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, i++, j += 4) {
       const k = kind[i]; if (!k) continue;
       const pl = plan[k]; if (!pl) continue;
       const t = blend[i] / 255;
       let s = shade[i] / 200, r, g, b;                                // the mask's own smooth light: flat surfaces, soft shadows, no paint grain
-      if (k === 1 && !pl.p && t === 1) {                              // a plain floor keeps its tile lines: light straight from the drawing
+      if (k === 1 && !pl.p && !ffx && t === 1) {                              // a plain floor keeps its tile lines: light straight from the drawing
         s = (d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114) / fref; if (s > 1.05) s = 1.05;
       }
-      if (pl.p) { const q = ((y % pl.p.h) * pl.p.w + (x % pl.p.w)) * 4, pd = pl.p.d; r = pd[q]; g = pd[q + 1]; b = pd[q + 2]; }
+      if (k === 2 && wfx) { wfx(x, y, wg.up[i], wg.vh[i], wg.left[i], wg.hw[i], o); r = o[0]; g = o[1]; b = o[2]; }
+      else if (k === 1 && ffx) { ffx(x, y, o); r = o[0]; g = o[1]; b = o[2]; }
+      else if (pl.p) { const q = ((y % pl.p.h) * pl.p.w + (x % pl.p.w)) * 4, pd = pl.p.d; r = pd[q]; g = pd[q + 1]; b = pd[q + 2]; }
       else { r = pl.c[0]; g = pl.c[1]; b = pl.c[2]; }
       d[j] += (r * s - d[j]) * t; d[j + 1] += (g * s - d[j + 1]) * t; d[j + 2] += (b * s - d[j + 2]) * t;   // outlines (t = 0) stay as drawn, soft edges mix
     }
@@ -251,41 +296,72 @@ const Office = {
   open(tab) {
     if (tab) Office.tab = tab;
     const sv = G.save, t = Office.tab;
-    const tabs = [["floor", "🟫", "Floor"], ["wall", "🎨", "Walls"], ["desk", "🖥️", "Desks"], ["art", "🖼️", "Wall art"]];
-    const sub = { floor: "A new floor for the whole office. Fancy ones raise pay.", wall: "Paint the big dark walls. Fancy ones bring more clients.", desk: "New colours for the team's desks. Fancy ones make work faster.", art: "Hang it on the big walls. +1% pay each." }[t];
-    UI.win({ icon: "🏠", title: "Office", sub, theme: "t-office", tabs: Fresh.tabs("office", tabs), tab: t, onTab: (k) => Office.open(k) });
+    const tabs = [["decor", "🪴", "Decor"], ["luxe", "💎", "Luxe"], ["art", "🖼️", "Wall art"], ["floor", "🟫", "Floor"], ["wall", "🎨", "Walls"], ["desk", "🖥️", "Desks"]];
+    if (!tabs.some((x) => x[0] === t)) { Office.tab = "decor"; return Office.open(); }
+    const sub = { decor: "+1% pay for every item you place.", luxe: "Big bonuses while they stand in the office.", floor: "Fancy floors raise pay.", wall: "Fancy walls bring more clients.", desk: "Fancy desks make work faster.", art: "+1% pay for every piece on the wall." }[t];
+    const canMove = t === "decor" ? sv.decor.some((o) => !Office.artDef(o.id)) : t === "art" ? sv.decor.some((o) => Office.artDef(o.id)) : false;
+    UI.win({ icon: "🪴", title: "Decor", sub, theme: "t-office", tabs: Fresh.tabs("office", tabs), tab: t, onTab: (k) => Office.open(k),
+      extra: canMove ? `<button class="win-move" data-edit="1">✋ Move things</button>` : "" });
+    document.querySelectorAll(".win-move").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
     const body = UI.body(), lv = sv.level;
+    if (t === "decor" || t === "luxe") { const was = Shop.tab; Shop.tab = t; Shop.renderTab(body); Shop.tab = was; return; }
     const lockOf = (it) => it.road ? (sv.gifts[it.road] ? "" : `🗺️ Road · Level ${it.road}`) : lv < (it.lvl || 1) ? `🔒 Level ${it.lvl}` : "";
     const isNew = (id) => Fresh.has(`office:${t}:${id}`);
-    const order = (a, b) => (isNew(b.id) - isNew(a.id)) || ((lockOf(a) ? (a.road || a.lvl) + 100 : 0) - (lockOf(b) ? (b.road || b.lvl) + 100 : 0));   // new things first
+    const mine = (it) => t === "art" ? (sv.decorBag[it.id] || 0) > 0 || sv.decor.some((o) => o.id === it.id) : Office.owned(t, it.id);
+    const rank = (it) => mine(it) ? 0 : it.road ? 3 : lockOf(it) ? 2 : 1;     // yours, then what you can buy, then locked, road rewards last
+    const order = (a, b) => rank(a) - rank(b) || (rank(a) === 3 ? a.road - b.road : Office.price(a) - Office.price(b));   // cheapest first, expensive at the bottom
     let cards;
     if (t === "art") {
       cards = [...Office.data.art].sort(order).map((a) => {
-        const have = sv.decorBag[a.id] || 0, up = sv.decor.filter((o) => o.id === a.id).length, lock = lockOf(a) && !have && !up ? lockOf(a) : "";
-        const c = Prog.cost(a.price);
-        const act = (a.road ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`) +
-          (have ? `<button class="suse" data-place="${a.id}">Hang</button>` : a.road && up ? `<span class="done-tag">✓ On the wall</span>` : "");
-        return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: a.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, count: have, cls: a.road ? "gift" : "", fresh: isNew(a.id) });
+        const have = sv.decorBag[a.id] || 0, up = sv.decor.filter((o) => o.id === a.id).length, own = have || up, lock = lockOf(a) && !own ? lockOf(a) : "";
+        const c = Prog.cost(Office.price(a));               // got one already (even a Road gift)? buy another
+        const act = (a.road && !own ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`) +
+          (have ? `<button class="suse" data-place="${a.id}">Hang</button>` : "");
+        return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: a.road && !own ? "<span>🗺️ Road reward</span>" : "<span>🖼️ +1% pay</span>", act, locked: !!lock, lockText: lock, count: have, cls: a.road && !own ? "gift" : "", fresh: isNew(a.id) });
       });
     } else {
       cards = [...STYLES[t]].sort(order).map((s) => {
         const own = Office.owned(t, s.id), on = sv.style[t] === s.id, lock = own ? "" : lockOf(s), c = Prog.cost(s.price || 0);
         const act = on ? `<span class="done-tag">✓ In use</span>` : own ? `<button class="suse" data-use="${t}:${s.id}">Use</button>`
-          : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
-        return Shop.card({ img: Office.pic(t, s.id), name: s.name, line: s.boost ? `<span class="lx-boost">${boostText(...s.boost)}</span>` : s.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, cls: (on ? "owned on " : "") + (s.road ? "gift" : ""), fresh: isNew(s.id) });
+          : s.road ? "" : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
+        const peek = own ? "" : `<button class="speek" data-peek="${t}:${s.id}" title="Try it in your office" aria-label="Try it in your office">👀</button>`;
+        return Shop.card({ img: Office.pic(t, s.id), name: s.name, line: s.boost ? `<span class="lx-boost">${boostText(...s.boost)}</span>` : s.road && !own ? "<span>🗺️ Road reward</span>" : "", act, peek, locked: !!lock, lockText: lock, cls: (on ? "owned on " : "") + (s.road && !own ? "gift" : ""), fresh: isNew(s.id) });
       });
     }
-    const moved = t === "art" && sv.decor.some((o) => Office.artDef(o.id));
-    body.innerHTML = (moved ? `<div class="hintline"><span>Want it somewhere else?</span><button class="suse" data-edit="1">✋ Move things</button></div>` : "") + `<div class="c2-grid of-grid">${cards.join("")}</div>`;
+    body.innerHTML = `<div class="c2-grid of-grid">${cards.join("")}</div>`;
     Fresh.show(body); Fresh.seen(`office:${t}:`);
     body.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => Office.buy(...b.dataset.buy.split(":")));
     body.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => Office.use(...b.dataset.use.split(":")));
+    body.querySelectorAll("[data-peek]").forEach((b) => b.onclick = () => Office.peek(...b.dataset.peek.split(":")));
     body.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(b.dataset.place); });
     body.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
   },
+  price(it) { return it.price || (it.road ? 40 + it.road * 30 : 0); },     // Road gifts are free once; another copy costs a little
+  // try a floor / wall / desk on the real office for a few seconds, then it goes back
+  peek(kind, id) {
+    const sv = G.save, it = Office.def(kind, id);
+    if (Office.peeking) Office.peeking.end(true);
+    const was = sv.style[kind];
+    UI.close(); sfx("pop");
+    sv.style[kind] = id; Office.apply();
+    const bar = document.createElement("div"); bar.className = "peek-bar";
+    bar.innerHTML = `<span>👀 Trying <b>${it.name}</b></span><i><b style="animation-duration:6s"></b></i><button>Done</button>`;
+    document.body.appendChild(bar);
+    const end = (quiet) => {
+      if (Office.peeking !== P) return;
+      Office.peeking = null; clearTimeout(P.tm); bar.remove();
+      if (sv.style[kind] === id) sv.style[kind] = was;
+      Office.apply();
+      if (!quiet && G.state === "play" && !G.modal) Office.open(kind);
+    };
+    const P = Office.peeking = { end, kind, was };
+    P.tm = setTimeout(() => end(), 6000);
+    bar.querySelector("button").onclick = () => end();
+  },
   buy(kind, id) {
-    const sv = G.save, it = Office.def(kind, id), c = Prog.cost(it.price || 0);
-    if (it.road || sv.money < c || sv.level < (it.lvl || 1)) return;
+    const sv = G.save, it = Office.def(kind, id), c = Prog.cost(Office.price(it));
+    const own = kind === "art" && ((sv.decorBag[id] || 0) > 0 || sv.decor.some((o) => o.id === id));
+    if ((it.road && !own) || sv.money < c || (sv.level < (it.lvl || 1) && !own)) return;
     sv.money -= c; sfx("coin"); Prog.ev("buy");
     if (kind === "art") { sv.decorBag[id] = (sv.decorBag[id] || 0) + 1; saveProgress(); updateHUD(); UI.close(); return Shop.startPlacing(id); }   // straight onto the wall
     sv.styles[kind + ":" + id] = true; updateHUD(); Office.use(kind, id);

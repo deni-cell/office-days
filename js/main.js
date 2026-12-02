@@ -260,7 +260,8 @@ async function loadAll() {
     jobs.push(loadImg(`assets/doors/${d.id}_${k}_panel.png`).then((i) => d.imgs[k] = Object.assign(d.imgs[k] || {}, { panel: i })));
     jobs.push(loadImg(`assets/doors/${d.id}_${k}_floor.png`).then((i) => d.imgs[k] = Object.assign(d.imgs[k] || {}, { floor: i })));
   });
-  jobs.push(loadImg("assets/props/whiteboard.png").then((i) => G.img.whiteboard = i));
+  jobs.push(loadImg("assets/sprites/mona.png?v=1").then((i) => G.img.mona = i));
+  jobs.push(loadImg("assets/props/whiteboard.png?v=2").then((i) => G.img.whiteboard = i));
   jobs.push(loadImg("assets/props/kitchen_table.png").then((i) => G.img.table = i));
   jobs.push(loadImg("assets/props/coffee_machine.png").then((i) => G.img.coffee = i));
   await Shop.load(jobs);
@@ -276,7 +277,12 @@ async function loadAll() {
 
 // ================================================================== saving
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
-function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.save)); } catch (e) { /* private mode */ } }
+function writeSave() {
+  const pk = typeof Office !== "undefined" && Office.peeking, sv = G.save, tried = pk && sv.style[pk.kind];
+  if (pk) sv.style[pk.kind] = pk.was;                          // a floor you're only trying on is never saved
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) { /* private mode */ }
+  if (pk) sv.style[pk.kind] = tried;
+}
 function newSave(char) { return { char, day: 1, money: 0, clientsTotal: 0, tasksTotal: 0, starsTotal: 0, helped: {} }; }
 
 // ================================================================== screens
@@ -284,7 +290,8 @@ const HOWTO_HTML = `<ol class="how-steps">
   <li><span>👋</span><div><b>Say hi</b><small>Clients walk in at the top. Press E next to them.</small></div></li>
   <li><span>❗</span><div><b>Do the steps</b><small>Follow the yellow glow to a teammate and play their mini-game.</small></div></li>
   <li><span>📦</span><div><b>Deliver</b><small>Bring the finished project back for money and XP.</small></div></li>
-  <li><span>⬆️</span><div><b>Grow</b><small>Level up, pick perks and upgrade your agency.</small></div></li></ol>
+  <li><span>⬆️</span><div><b>Grow</b><small>Level up, pick perks and upgrade your agency.</small></div></li>
+  <li><span>⚠️</span><div><b>Stay alive</b><small>You have until 18:00. If energy, water and food all hit zero, you lose the day.</small></div></li></ol>
   <div class="how-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>E</kbd> interact</span><span><kbd>Esc</kbd> pause</span></div>`;
 
 function titleScreen() {
@@ -356,7 +363,7 @@ function selectScreen() {
 function startDay() {
   G.state = "play"; $("#screen").hidden = true; $("#hud").hidden = false;
   const sv = G.save;
-  G.clock = DAY_START; G.time = 0; G.sitting = null; G.guide = null;
+  G.clock = DAY_START; G.time = 0; G.sitting = null; G.guide = null; G.lostShown = false;
   G.energy = typeof sv.energy === "number" ? sv.energy : 100;
   G.water = typeof sv.water === "number" ? sv.water : 100; G.thirstShown = false;
   G.nextSpawn = DAY_START + rand(3, 6); G.tiredShown = false; G.clients = []; G.projects = []; G.usedSprites.clear();
@@ -386,6 +393,7 @@ async function endDay(reason) {
   G.projects = []; renderProjects();
   G.prompt = null; $("#prompt").hidden = true;
   if (G.modal) UI.close();
+  Prog.claimLeft(); Weekly.claimLeft();
   const t = G.today, sv = G.save;
   const best = Object.entries(t.helped).sort((a, b) => b[1] - a[1])[0];
   const gr = Prog.grade(); if (gr.xp) Prog.addXP(gr.xp, true);
@@ -524,7 +532,7 @@ function spawnClient() {
   const free = WAIT_SPOTS.findIndex((s) => !G.clients.some((c) => c.spotIdx === WAIT_SPOTS.indexOf(s) && !c.gone));
   if (free < 0) return;
   let idx; do { idx = Math.floor(Math.random() * G.img.clients.length); }
-  while ((G.usedSprites.has(idx) && G.usedSprites.size < G.img.clients.length - 1) || (G.save.manager && idx === G.save.managerIdx));
+  while ((G.usedSprites.has(idx) && G.usedSprites.size < G.img.clients.length - 1) || (G.save.manager && idx === 9));      // nobody walks in looking like Mona's base
   G.usedSprites.add(idx);
   const experienced = G.save.clientsTotal >= 2;
   const minSteps = experienced ? Agency.minSteps() : 1;
@@ -966,6 +974,7 @@ function tiredLine(name) {
 }
 function callBack(name) {           // cut the break short and walk back to the desk (you actually wait)
   const n = G.npc[name], talk = G.world.npcs[name].talk;
+  if (n.errand === "pickup") n.errand = null;                // (the food gets picked up again once they're free)
   n.state = "back"; n.hurry = true; n.path = findPath(n, { x: talk[0], y: talk[1] });
   G.waitingFor = name;
 }
@@ -1064,16 +1073,40 @@ function renderCurseBadge() {
   el.title = `${d.gift} ${d.price}`;
 }
 
+// ================================================================== losing the day: energy, water and food all at zero
+async function restartDay() {
+  const sv = G.save;
+  await fade(800);
+  if (G.lostShown) UI.close();                 // the "you lost" popup stays up (game paused) until the screen is dark
+  if (typeof sv.dayStartMoney === "number") sv.money = sv.dayStartMoney;
+  if (typeof sv.dayStartClients === "number") sv.clientsTotal = sv.dayStartClients;
+  sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
+  startDay(); toast(`🔁 Day ${sv.day} starts over…`);
+}
+function checkLose() {
+  if (G.state !== "play" || G.lostShown || G.eating) return;
+  const e = G.energy, w = G.water, h = G.hunger;
+  if (e <= 0.5 && w <= 0.5 && h <= 0.5) { if (G.modal) UI.close(); return loseDay(); }    // losing beats any other popup
+  if (G.modal) return;
+  if (e < 15 && w < 15 && h < 15 && !G.today.loseWarned) {            // one warning before it's too late
+    G.today.loseWarned = true; sfx("bad");
+    toast("⚠️ <b>Careful!</b> Energy, water and food are all almost empty. If all three hit zero, you lose the day.");
+  }
+}
+setInterval(checkLose, 500);              // also runs while a popup has the game paused
+function loseDay() {
+  G.lostShown = true; G.hungerShown = G.tiredShown = G.thirstShown = true; Shop.stopPlacing();     // no other "empty bar" popup on top of this one G.sitting = null; G.busy = false; G.guide = null;
+  sfx("bad");
+  const card = UI.win({ icon: "😵", title: "You lost today", wallet: false, wide: false, theme: "t-pause", closable: false,
+    body: `<p class="pz-warn">You ran out of energy, water and food. Take breaks, drink water and order lunch before the bars run dry.</p>
+      <div class="pz-confirm"><button class="btn" data-v="go">🔁 Restart day ${G.save.day}</button></div>` });
+  card.querySelector("[data-v=go]").onclick = () => restartDay();
+}
+
 // ================================================================== pause menu (Esc)
 function pauseMenu(away) {
   const sv = G.save, t = G.today || {};
-  const restart = async () => {
-    await fade(800);
-    if (typeof sv.dayStartMoney === "number") sv.money = sv.dayStartMoney;
-    if (typeof sv.dayStartClients === "number") sv.clientsTotal = sv.dayStartClients;
-    sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
-    startDay(); toast(`🔁 Day ${sv.day} starts over…`);
-  };
+  const restart = () => restartDay();
   const fresh = async () => {
     await fade(800);
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
@@ -1098,7 +1131,7 @@ function pauseMenu(away) {
         <div class="pz-tiles">${tile("👥", `${t.clients || 0}/${dayGoal(sv.day)}`, "clients")}${tile("📋", `${qs.filter((q) => q.done).length}/${qs.length}`, "quests")}${tile("💰", money(t.earned || 0), "earned")}${tile("⭐", t.tasks || 0, "tasks")}</div>
         <button class="btn green big pz-resume" data-v="resume">▶ Resume</button>
         <div class="pz-grid">
-          <button data-v="road"><span>🗺️</span>Agency Road</button><button data-v="agency"><span>🏢</span>Agency</button>
+          <button data-v="road"><span>🗺️</span>Agency Road</button><button data-v="agency"><span>🎖️</span>Perks</button>
           <button data-v="how"><span>❓</span>How to play</button><button data-v="sound"><span>${UI.muted ? "🔇" : "🔊"}</span>Sound: ${UI.muted ? "off" : "on"}</button>
           <button data-v="restart"><span>🔁</span>Restart day</button><button data-v="menu"><span>🏠</span>Main menu</button>
         </div>
@@ -1264,6 +1297,7 @@ function update(dt) {
     }
     const maxClients = G.save.day === 1 ? 1 : 2;            // day 1: one at a time; a new one only after you deliver
     if (G.clock >= G.nextSpawn && G.clock < LAST_CLIENT && G.projects.length < maxClients && G.today.clients + G.projects.length < dayGoal(G.save.day)) spawnClient();
+    checkLose();
     G.water = Math.max(0, G.water - dt * MIN_PER_SEC * (24 / 60) * (curseOn("tireless") ? 3 : curseOn("swift") ? 1.6 : 1) * Shop.waterMult() * Prog.waterDrain());
     if (curseOn("hustle") && G.energy > 50) G.energy = 50;
     if (G.water <= 0 && !G.thirstShown) { G.thirstShown = true; sfx("bad"); say("💧 So thirsty… need water"); }
@@ -1333,6 +1367,16 @@ function resize() {
   view = { s, ox: (cv.width - MAP_W * s) / 2, oy: (cv.height - MAP_H * s) / 2 };
 }
 addEventListener("resize", resize);
+// dock: middle-left, but always below the stats panel
+function placeDock() {
+  const d = document.getElementById("dock"), st = document.querySelector("#hud .stats");
+  if (!d || !st) return;
+  const h = d.offsetHeight, below = st.getBoundingClientRect().bottom + 16;
+  d.style.transform = "none";
+  d.style.top = Math.round(Math.max(below, (innerHeight - h) / 2)) + "px";
+}
+addEventListener("resize", placeDock);
+setInterval(placeDock, 400);
 
 function drawSprite(img, col, row, x, y) {          // x,y = feet position in map px
   const { s, ox, oy } = view;
@@ -1407,7 +1451,7 @@ function render(t) {
     list.push({ y: sortY, draw: () => {
       const f = (Math.floor(t * 3.1 + i * 0.5) % 2);
       ctx.drawImage(G.img[n + "_sit"], f * FW, 0, FW, FH, ox + w.sitX * s, oy + w.sitY * s, FW * S * s, FH * S * s);
-      if (w.chair) { const ci = G.img[n + "_chair"]; ctx.drawImage(ci, ox + w.chair.x * s, oy + w.chair.y * s, ci.width * s, ci.height * s); }
+      if (w.chair) { const ci = Luxe.chairImg(n); ctx.drawImage(ci, ox + w.chair.x * s, oy + w.chair.y * s, ci.width * s, ci.height * s); }
     }, over: () => {
       const hx = w.sitX + 72, hy = w.sitY - 4;
       if (G.state !== "play") return;
@@ -1469,7 +1513,7 @@ function render(t) {
       if (G.sitting && G.sitting.where === "desk") {
         const w = G.world.npcs[me], f = Math.floor(t * 3) % 2;
         ctx.drawImage(G.img[me + "_sit"], f * FW, 0, FW, FH, ox + w.sitX * s, oy + w.sitY * s, FW * S * s, FH * S * s);
-        if (w.chair) { const ci = G.img[me + "_chair"]; ctx.drawImage(ci, ox + w.chair.x * s, oy + w.chair.y * s, ci.width * s, ci.height * s); }
+        if (w.chair) { const ci = Luxe.chairImg(me); ctx.drawImage(ci, ox + w.chair.x * s, oy + w.chair.y * s, ci.width * s, ci.height * s); }
         return;
       }
       if (G.busy && G.busy.kind === "wc") return;          // inside the bathroom (drawn behind the frosted glass)

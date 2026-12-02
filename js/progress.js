@@ -126,7 +126,7 @@ const Prog = {
     const r = ROAD[L] || { icon: "💵", name: "$200 bonus", desc: "Past the end of the road: cash every level.", money: 200 };
     const sv = G.save, z = zoneOf(L), newZone = L <= ROAD_MAX && z.from === L && L > 1;
     if (r.money) sv.money += r.money;
-    if (r.decor) { sv.decorBag[r.decor] = (sv.decorBag[r.decor] || 0) + 1; Fresh.add("shop:decor:" + r.decor); }
+    if (r.decor) { sv.decorBag[r.decor] = (sv.decorBag[r.decor] || 0) + 1; Fresh.add("office:decor:" + r.decor); }
     Office.unlockAt(L); Agency.unlockAt(L);
     sv.picks += 1 + (r.extraPick || 0); saveProgress(); Shop.renderDock();
     Prog.picking = true; sfx("done");
@@ -236,17 +236,27 @@ const Prog = {
       if (q.done || q.ev !== type) continue;
       q.have = q.max ? Math.max(q.have, amount) : q.have + amount; changed = true;
       if (q.have >= q.n) {
-        q.done = true; q.have = q.n; G.save.money += q.cash; sfx("coin");
-        Prog.addXP(q.xp, true);
-        toast(`✅ Quest done: <b>${q.text}</b> · ${Prog.questReward(q)}`);
-        if (G.player) floatText(G.player.x + 40, G.player.y - 250, `+${q.xp} XP`, "#c9a7ff");
-        if (t.quests.every((x) => x.done) && !t.allQuests) {
-          t.allQuests = true; Prog.addXP(100, true);
-          setTimeout(() => { sfx("done"); toast("🎉 <b>All quests done!</b> +100 XP bonus"); }, 900);
-        }
+        q.done = true; q.have = q.n; q.claimed = false; sfx("done");
+        toast(`✅ Goal done: <b>${q.text}</b> · claim it in 📋 Jobs`);
+        Shop.renderDock();
       }
     }
     if (changed) { Prog.renderQuests(true); saveProgress(); }
+  },
+  claimable(q) { return q.done && q.claimed === false; },              // older saves: done meant already paid
+  claimQuest(i) {
+    const t = G.today, q = t.quests && t.quests[i]; if (!q || !Prog.claimable(q)) return;
+    q.claimed = true; G.save.money += q.cash || 0; sfx("coin"); Prog.addXP(q.xp, true);
+    toast(`✅ <b>${q.text}</b> · ${Prog.questReward(q)}`);
+    if (t.quests.every((x) => x.done && x.claimed !== false) && !t.allQuests) {
+      t.allQuests = true; Prog.addXP(100, true);
+      setTimeout(() => { sfx("done"); toast("🎉 <b>All of today's goals done!</b> +100 XP bonus"); }, 900);
+    }
+    updateHUD(); saveProgress(); Shop.renderDock();
+  },
+  claimLeft() {                         // the day is over: anything you forgot to claim is paid out, never lost
+    const t = G.today; if (!t || !t.quests) return;
+    t.quests.forEach((q, i) => { if (Prog.claimable(q)) Prog.claimQuest(i); });
   },
 
   // ---------------------------------------------------------------- hooks from main.js
@@ -401,7 +411,7 @@ const Prog = {
     if (r < w[0] + w[1]) {
       if (Math.random() < 0.5) return { rar: "rare", icon: "⭐", text: "+120 XP", apply: () => Prog.addXP(120, true) };
       const d = pick(Shop.data.decor);
-      return { rar: "rare", icon: `<img src="${Shop.img[d.id].src}">`, text: `Free ${d.name}`, apply: () => { sv.decorBag[d.id] = (sv.decorBag[d.id] || 0) + 1; Fresh.add("shop:decor:" + d.id); Shop.renderDock(); } };
+      return { rar: "rare", icon: `<img src="${Shop.img[d.id].src}">`, text: `Free ${d.name}`, apply: () => { sv.decorBag[d.id] = (sv.decorBag[d.id] || 0) + 1; Fresh.add("office:decor:" + d.id); Shop.renderDock(); } };
     }
     if (r < w[0] + w[1] + w[2]) { const m = Math.round(rand(150, 250) * (1 + 0.05 * day)); return { rar: "epic", icon: "💰", text: `$${m} + 100 XP`, apply: () => { sv.money += m; Prog.addXP(100, true); } }; }
     if (Prog.perkChoices().length) return { rar: "legendary", icon: "🃏", text: "A free perk pick!", apply: () => { sv.picks++; } };

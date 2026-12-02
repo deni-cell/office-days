@@ -12,28 +12,39 @@ const TEAM_LV = [
   { cost: 360, text: "Never worse than ★★", short: "⭐ never below ★★", plain: "never worse than ★★", need: 4 },
   { cost: 600, text: "Does their tasks on their own ⚙️", short: "⚙️ works alone", plain: "does their tasks alone ⚙️", need: 6 },
 ];
-const AUTO_TIME = 5;                      // seconds a Lv 5 teammate needs for a task on their own
+const AUTO_TIME = 18;                     // seconds a Lv 5 teammate needs for a task on their own (speed levels bring it down)
 
 // ---------------------------------------------------------------- client tiers (harder clients, bigger pay)
 const TIERS = [
-  { name: "Local shops",  icon: "🏪", cost: 0,    need: 1,  pay: 1,   drain: 1,    minSteps: 1, extra: 0,   picky: 0,    desc: "Friendly neighbours with small jobs." },
-  { name: "Startups",     icon: "🚀", cost: 250,  need: 3,  pay: 1.6, drain: 1.1,  minSteps: 2, extra: 0,   picky: 0.15, desc: "Bigger budgets, a bit less patience." },
-  { name: "Big brands",   icon: "🛍️", cost: 650,  need: 6,  pay: 2.4, drain: 1.2,  minSteps: 3, extra: 0.2, picky: 0.35, desc: "Long projects and picky taste." },
-  { name: "Corporations", icon: "🏙️", cost: 1300, need: 10, pay: 3.4, drain: 1.3,  minSteps: 3, extra: 0.5, picky: 0.45, desc: "Huge projects. They want it yesterday." },
-  { name: "Celebrities",  icon: "🌟", cost: 2600, need: 15, pay: 5,   drain: 1.4,  minSteps: 3, extra: 1,   picky: 0.6,  desc: "The biggest names. The biggest egos." },
+  { name: "Local shops",    icon: "🏪", cost: 0,      need: 1,  pay: 1,   drain: 1,    minSteps: 1, extra: 0,   picky: 0,    desc: "Friendly neighbours with small jobs." },
+  { name: "Startups",       icon: "🚀", cost: 250,    need: 3,  pay: 1.6, drain: 1.1,  minSteps: 2, extra: 0,   picky: 0.15, desc: "Bigger budgets, a bit less patience." },
+  { name: "Influencers",    icon: "📱", cost: 450,    need: 4,  pay: 2,   drain: 1.15, minSteps: 2, extra: 0.1, picky: 0.25, desc: "Everything has to look perfect." },
+  { name: "Big brands",     icon: "🛍️", cost: 650,    need: 6,  pay: 2.4, drain: 1.2,  minSteps: 3, extra: 0.2, picky: 0.35, desc: "Long projects and picky taste." },
+  { name: "Corporations",   icon: "🏙️", cost: 1300,   need: 10, pay: 3.4, drain: 1.3,  minSteps: 3, extra: 0.5, picky: 0.45, desc: "Huge projects. They want it yesterday." },
+  { name: "Celebrities",    icon: "🌟", cost: 2600,   need: 15, pay: 5,   drain: 1.4,  minSteps: 3, extra: 1,   picky: 0.6,  desc: "The biggest names. The biggest egos." },
+  { name: "Tech giants",    icon: "🛰️", cost: 8000,   need: 16, pay: 6.5, drain: 1.45, minSteps: 3, extra: 1,   picky: 0.65, excl: true, desc: "They only work with the best." },
+  { name: "Royal families", icon: "👑", cost: 25000,  need: 17, pay: 8,   drain: 1.5,  minSteps: 3, extra: 1,   picky: 0.7,  excl: true, desc: "Invitation only." },
+  { name: "Billionaires",   icon: "🛥️", cost: 75000,  need: 18, pay: 10,  drain: 1.55, minSteps: 3, extra: 1,   picky: 0.75, excl: true, desc: "Money is no object. Time is." },
+  { name: "The Inner Circle", icon: "💎", cost: 200000, need: 20, pay: 13, drain: 1.6, minSteps: 3, extra: 1,   picky: 0.8,  excl: true, desc: "Nobody knows who they are." },
 ];
 
 // ---------------------------------------------------------------- services
 const MANAGER_LV = [
   null,
-  { cost: 300,  need: 3, text: "Greets new clients for you" },
-  { cost: 650,  need: 5, text: "Also tops up their coffee" },
-  { cost: 1100, need: 8, text: "Also delivers finished projects" },
+  { cost: 300,   need: 3,  text: "Greets new clients" },
+  { cost: 650,   need: 5,  text: "Tops up their coffee" },
+  { cost: 1100,  need: 8,  text: "Delivers finished projects" },
+  { cost: 8000,  need: 11, text: "Brings 15% more clients", k: "flow", v: 0.15 },
+  { cost: 40000, need: 15, text: "Every client pays +10%", k: "pay", v: 0.1 },
 ];
+// one-time buys that run by themselves. k / v: a lasting bonus (see Boost in luxe.js)
 const SERVICES = {
-  lunch:  { icon: "🍕", name: "Lunch subscription", cost: 150, need: 2, desc: "Deni orders lunch by himself when everyone's half hungry." },
-  water:  { icon: "🫙", name: "Water delivery",     cost: 120, need: 2, desc: "Empty water machines get refilled automatically." },
-  fridge: { icon: "🧊", name: "Snack fridge",       cost: 220, need: 4, desc: "3 free kitchen snacks every morning." },
+  lunch:     { icon: "🍕", name: "Wolt Premium",   cost: 150,  need: 2, desc: "Deni orders lunch by himself when everyone's half hungry. Always the best food." },
+  water:     { icon: "🫙", name: "Water delivery", cost: 120,  need: 2, desc: "Empty water machines get refilled by themselves." },
+  coffee:    { icon: "🤖", name: "Coffee Robot",   cost: 400,  need: 3, desc: "Brings you a coffee when your energy runs low." },
+  fridge:    { icon: "🧊", name: "Smart Fridge",   cost: 600,  need: 4, desc: "Never starve: a free snack when you're very hungry." },
+  music:     { icon: "🎷", name: "Lounge Music",   cost: 1500, need: 6, desc: "Smooth jazz. Clients lose patience 15% slower.", k: "calm", v: 0.15 },
+  billboard: { icon: "📣", name: "Billboard",      cost: 4000, need: 9, desc: "Your ad on a big screen. 15% more clients.", k: "flow", v: 0.15 },
 };
 const MANAGER_NAME = "Mona";
 
@@ -44,7 +55,12 @@ const Agency = {
   init() {
     const sv = G.save;
     sv.team = sv.team || {}; sv.tiersOwned = sv.tiersOwned || 0; if (typeof sv.tier !== "number") sv.tier = 0;
-    sv.services = sv.services || {}; sv.manager = sv.manager || 0; sv.lunchPref = sv.lunchPref || "best";
+    sv.services = sv.services || {}; sv.manager = Math.min(sv.manager || 0, MANAGER_LV.length - 1);
+    if (!sv.tierV) {                                   // "Influencers" were slotted in as tier 2: move older saves up one
+      sv.tierV = 2;
+      if (sv.tiersOwned >= 2) sv.tiersOwned++;
+      if (sv.tier >= 2) sv.tier++;
+    }
     if (sv.managerIdx == null) sv.managerIdx = Math.floor(Math.random() * G.img.clients.length);
   },
   lv(name) { return (G.save.team && G.save.team[name]) || 1; },
@@ -73,7 +89,6 @@ const Agency = {
   startDay() {
     Agency.init();
     G.manager = null; G.lastInput = performance.now(); G.closing = false;
-    if (Agency.has("fridge") && !G.today.fridged) { G.today.fridged = true; G.save.kitchenSnacks = (G.save.kitchenSnacks || 0) + 3; }
   },
 
   // ---------------------------------------------------------------- every frame while you can move
@@ -90,6 +105,16 @@ const Agency = {
     // 🍎 starving and nothing left? the team leaves some fruit
     if (G.hunger <= 10 && !(G.save.kitchenSnacks > 0) && !t.fruitGiven && ((t.lunch && t.lunch.eaten) || G.save.money < 10 || !Shop.unlocked())) {
       t.fruitGiven = true; G.save.kitchenSnacks = 2; toast("🍎 Deni left some fruit on the kitchen table for you."); saveProgress();
+    }
+    // 🤖 coffee robot: a coffee when you're running on empty (a few times a day)
+    if (Agency.has("coffee") && G.energy < 20 && !G.sitting && !G.busy && (t.robot || 0) < 4 && G.time > (t.robotAt || 0)) {
+      t.robot = (t.robot || 0) + 1; t.robotAt = G.time + 40; G.energy = Math.min(100, G.energy + 25);
+      sfx("pop"); floatText(G.player.x, G.player.y - 200, "☕ +25 ⚡", "#fff8ef"); toast("🤖 The Coffee Robot brought you a coffee.");
+    }
+    // 🧊 smart fridge: a free snack when you're very hungry
+    if (Agency.has("fridge") && G.hunger < 15 && !G.eating && (t.fridge || 0) < 3) {
+      t.fridge = (t.fridge || 0) + 1; G.hunger = Math.min(100, G.hunger + 30);
+      sfx("ok"); floatText(G.player.x, G.player.y - 200, "🧊 +30", "#fff8ef"); toast("🧊 You grabbed a snack from the Smart Fridge.");
     }
     Agency.autoWork(dt);
     Luxe.tick(dt);
@@ -150,18 +175,17 @@ const Agency = {
   },
   drawManager(list, t) {
     const m = G.manager; if (!m) return;
-    const img = G.img.clients[G.save.managerIdx];
+    const img = G.img.mona;                      // her own look: copper hair, navy blazer, gold badge
     list.push({ y: m.y, draw: () => { drawShadow(m.x, m.y); drawSprite(img, m.moving ? [1, 0, 2, 0][Math.floor(m.dist / 28) % 4] : 0, m.dir, m.x, m.y); },
       over: () => nameTag(m.x, m.y + 24, `💼 ${MANAGER_NAME}`, "vip") });
   },
 
   // ---------------------------------------------------------------- auto-lunch (called by shop.js when hunger hits half)
   autoLunch() {
-    if (!Agency.has("lunch")) return false;
-    const sv = G.save, open = FOODS.filter((f) => sv.day >= f.day && sv.money >= Prog.cost(f.price));
-    let f = sv.lunchPref === "best" ? open[open.length - 1] : open.find((x) => x.id === sv.lunchPref);
-    if (!f) f = FOODS[0];
-    Shop.order(f.id); toast(`🍕 Deni auto-ordered <b>${f.name}</b> for everyone.`);
+    const sv = G.save; if (!Agency.has("lunch") || sv.woltOff) return false;
+    const open = FOODS.filter((f) => sv.day >= f.day && sv.money >= Prog.cost(f.price)), f = open[open.length - 1];   // always the best on the menu
+    if (!f) return false;                              // can't afford anything: ask the player instead
+    Shop.order(f.id); toast(`🛵 <b>Wolt+</b>: ${sv.char === "Deni" ? "you" : "Deni"} ordered <b>${f.name}</b> for everyone.`);
     return true;
   },
 
@@ -175,8 +199,8 @@ const Agency = {
   // ---------------------------------------------------------------- the upgrades screen: one simple idea per tab
   open(tab) {
     if (tab) Agency.tab = tab;
-    const sub = { team: "Level up your teammates. At level 5 they work alone, then buy them speed.", desks: "Better desks: each teammate's tasks pay more.", clients: "Choose who walks in. Tougher clients pay more.", services: "Buy once. They run by themselves.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
-    UI.win({ icon: "🏢", title: "Agency", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["clients", "🤝", "Clients"], ["services", "🛎️", "Services"], ["perks", "🃏", "Perks"]]), tab: Agency.tab,
+    const sub = { team: "Level up your teammates. At level 5 they work alone.", desks: "Better desks: each teammate's tasks pay more.", clients: "Choose who walks in. Tougher clients pay more.", services: "Buy once. They run by themselves.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
+    UI.win({ icon: "🎖️", title: "Perks", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["clients", "🤝", "Clients"], ["services", "🛎️", "Services"], ["perks", "🃏", "Cards"]]), tab: Agency.tab,
       body: `<div class="ag-body"></div>`, onTab: (k) => Agency.open(k) });
     Agency.render($(".ag-body"));
     Fresh.seen(`agency:${Agency.tab}:`);
@@ -207,22 +231,26 @@ const Agency = {
         const est = Math.round(BASE_PAY[Math.max(2, T.minSteps)] * T.pay * lp / 5) * 5;
         const act = active ? `<span class="done-tag">✓ Walking in now</span>` : owned ? `<button class="suse" data-tier="${i}">Take these</button>`
           : i === sv.tiersOwned + 1 ? Agency.btn("tier:" + i, T.cost, T.need) : `<span class="need">🔒 Locked</span>`;
-        return `<div class="tier ${active ? "on" : ""} ${owned ? "" : "locked"}"><span class="tr-ic">${T.icon}</span>
-          <div class="tr-txt"><b>${T.name}</b><small>About ${money(est)} a project · ${steps}${T.drain > 1 ? " · less patient" : ""}${T.picky ? " · picky" : ""}</small></div>
+        const head = T.excl && !TIERS[i - 1].excl ? `<div class="tr-sep">💎 Exclusive clients</div>` : "";
+        return `${head}<div class="tier ${active ? "on" : ""} ${owned ? "" : "locked"} ${T.excl ? "excl" : ""}"><span class="tr-ic">${T.icon}</span>
+          <div class="tr-txt"><b>${T.name}</b><small>About ${bigMoney(est)} a project · ${steps}${T.drain > 1 ? " · less patient" : ""}${T.picky ? " · picky" : ""}</small></div>
           <div class="tr-act">${act}</div></div>`;
       }).join("")}</div>`;
     } else {
-      const M = sv.manager, mn = MANAGER_LV[M + 1];
-      const opts = [["best", "Best I can afford"], ...FOODS.map((f) => [f.id, `${f.icon} ${f.name}`])];
-      body.innerHTML = `<div class="svc-grid">
-        <div class="svc-card ${M ? "owned" : ""}"><canvas class="mgr" width="48" height="64"></canvas><b>${MANAGER_NAME} the manager</b>${UI.pips(M, MANAGER_LV.length - 1)}
-          <small>${mn ? `${M ? "Next" : "She"}: ${mn.text.toLowerCase()}` : "Runs the whole place for you"}</small>
-          <div class="sv-act">${mn ? Agency.btn("manager", mn.cost, mn.need) : `<span class="done-tag">✓ Max level</span>`}</div></div>
-        ${Object.entries(SERVICES).map(([id, S]) => `<div class="svc-card ${Agency.has(id) ? "owned" : ""}"><span class="sv-ic">${S.icon}</span><b>${S.name}</b><small>${S.desc}</small>
-          ${id === "lunch" && Agency.has("lunch") ? `<select class="lunch-pref">${opts.map(([v, l]) => `<option value="${v}" ${sv.lunchPref === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}
-          <div class="sv-act">${Agency.has(id) ? `<span class="done-tag">✓ Running</span>` : Agency.btn("svc:" + id, S.cost, S.need)}</div></div>`).join("")}</div>`;
-      const cv = body.querySelector(".mgr"), x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(G.img.clients[sv.managerIdx], 0, 0, 48, 64, 0, 0, 48, 64);
-      const sel = body.querySelector(".lunch-pref"); if (sel) sel.onchange = () => { sv.lunchPref = sel.value; saveProgress(); sfx("pop"); };
+      const M = sv.manager, mn = MANAGER_LV[M + 1], ML = MANAGER_LV.length - 1;
+      const steps = MANAGER_LV.slice(1).map((m, k) => `<li class="${k < M ? "on" : k === M ? "nx" : ""}"><i>${k < M ? "✓" : k + 1}</i>${m.text}</li>`).join("");
+      const card = (id, S) => {
+        const on = Agency.has(id);
+        let act = on ? `<span class="done-tag">✓ Running</span>` : Agency.btn("svc:" + id, S.cost, S.need);
+        if (on && id === "lunch") act = `<button class="sv-tog ${sv.woltOff ? "" : "on"}" data-wolt><i></i>${sv.woltOff ? "Off" : "On"}</button>`;
+        return `<div class="sv2 ${on ? "owned" : ""}"><div class="sv-art"><span>${S.icon}</span></div><b>${S.name}</b><small>${S.desc}</small><div class="sv-act">${act}</div></div>`;
+      };
+      body.innerHTML = `<div class="mg2 ${M ? "owned" : ""}"><div class="sv-art"><canvas class="mgr" width="32" height="32"></canvas></div>
+          <div class="mg2-txt"><b>${MANAGER_NAME} <small>your manager</small></b><ol class="mg2-steps">${steps}</ol></div>
+          <div class="mg2-act">${UI.pips(M, ML)}${mn ? Agency.btn("manager", mn.cost, mn.need) : `<span class="done-tag">✓ Max level</span>`}</div></div>
+        <div class="sv2-grid">${Object.entries(SERVICES).map(([id, S]) => card(id, S)).join("")}</div>`;
+      const cv = body.querySelector(".mgr"), x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(G.img.mona, 8, 6, 32, 32, 0, 0, 32, 32);
+      const tg = body.querySelector("[data-wolt]"); if (tg) tg.onclick = () => { Shop.woltToggle(); Agency.render(body); };
     }
     body.querySelectorAll("[data-up]").forEach((b) => b.onclick = () => Agency.buy(b.dataset.up));
     body.querySelectorAll("[data-turbo]").forEach((b) => b.onclick = () => Luxe.buyTurbo(b.dataset.turbo));
@@ -244,7 +272,7 @@ const Agency = {
     } else if (kind === "svc") {
       if (!pay(SERVICES[id].cost)) return;
       sv.services[id] = true; sfx("done"); toast(`${SERVICES[id].icon} <b>${SERVICES[id].name}</b> is active!`);
-      if (id === "fridge") { sv.kitchenSnacks = (sv.kitchenSnacks || 0) + 3; G.today.fridged = true; }
+      if (id === "lunch") { sv.woltOff = false; Shop.renderDock(); }
     }
     Prog.ev("buy"); saveProgress(); updateHUD(); Agency.open();
   },

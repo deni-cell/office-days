@@ -1,0 +1,770 @@
+{
+ "slots": [
+  "top",
+  "pants",
+  "shoes",
+  "hat",
+  "glasses"
+ ],
+ "items": {
+  "top": [
+   {
+    "id": "sunny",
+    "name": "Sunny Tee",
+    "price": 40,
+    "day": 1,
+    "col": [
+     240,
+     196,
+     92
+    ]
+   },
+   {
+    "id": "cherry",
+    "name": "Cherry Tee",
+    "price": 40,
+    "day": 1,
+    "col": [
+     210,
+     64,
+     72
+    ]
+   },
+   {
+    "id": "snow",
+    "name": "Plain White Tee",
+    "price": 40,
+    "day": 1,
+    "col": [
+     242,
+     242,
+     238
+    ]
+   },
+   {
+    "id": "midnight",
+    "name": "Midnight Hoodie",
+    "price": 70,
+    "day": 1,
+    "col": [
+     40,
+     42,
+     66
+    ]
+   },
+   {
+    "id": "sky",
+    "name": "Sky Hoodie",
+    "price": 70,
+    "day": 2,
+    "col": [
+     122,
+     170,
+     226
+    ]
+   },
+   {
+    "id": "bubble",
+    "name": "Bubblegum Hoodie",
+    "price": 90,
+    "day": 2,
+    "col": [
+     244,
+     150,
+     190
+    ]
+   },
+   {
+    "id": "matcha",
+    "name": "Matcha Sweater",
+    "price": 90,
+    "day": 2,
+    "col": [
+     128,
+     170,
+     110
+    ]
+   },
+   {
+    "id": "cream",
+    "name": "Cream Knit",
+    "price": 140,
+    "day": 3,
+    "col": [
+     238,
+     228,
+     208
+    ]
+   },
+   {
+    "id": "denim",
+    "name": "Denim Jacket",
+    "price": 140,
+    "day": 3,
+    "col": [
+     72,
+     120,
+     190
+    ]
+   },
+   {
+    "id": "forest",
+    "name": "Forest Overshirt",
+    "price": 140,
+    "day": 3,
+    "col": [
+     78,
+     110,
+     70
+    ]
+   },
+   {
+    "id": "lavender",
+    "name": "Lavender Zip-up",
+    "price": 160,
+    "day": 3,
+    "col": [
+     170,
+     140,
+     210
+    ]
+   },
+   {
+    "id": "varsity",
+    "name": "Varsity Jacket",
+    "price": 260,
+    "day": 4,
+    "col": [
+     180,
+     30,
+     40
+    ]
+   },
+   {
+    "id": "camel",
+    "name": "Camel Coat",
+    "price": 300,
+    "day": 5,
+    "col": [
+     176,
+     128,
+     80
+    ]
+   },
+   {
+    "id": "velvet",
+    "name": "Velvet Cardigan",
+    "price": 300,
+    "day": 5,
+    "col": [
+     120,
+     40,
+     80
+    ]
+   },
+   {
+    "id": "leather",
+    "name": "Leather Jacket",
+    "price": 800,
+    "day": 6,
+    "col": [
+     40,
+     34,
+     36
+    ]
+   },
+   {
+    "id": "tux",
+    "name": "Tuxedo",
+    "price": 1500,
+    "day": 6,
+    "col": [
+     30,
+     30,
+     38
+    ]
+   },
+   {
+    "id": "gold",
+    "name": "Gold Drip Hoodie",
+    "price": 25000,
+    "day": 7,
+    "col": [
+     214,
+     170,
+     60
+    ]
+   },
+   {
+    "id": "ice",
+    "name": "Diamond Suit",
+    "price": 250000,
+    "day": 8,
+    "col": [
+     176,
+     222,
+     244
+    ]
+   }
+  ],
+  "pants": [
+   {
+    "id": "jeans",
+    "name": "Blue Jeans",
+    "price": 40,
+    "day": 1,
+    "col": [
+     64,
+     92,
+     148
+    ]
+   },
+   {
+    "id": "black",
+    "name": "Black Jeans",
+    "price": 40,
+    "day": 1,
+    "col": [
+     40,
+     40,
+     48
+    ]
+   },
+   {
+    "id": "grey",
+    "name": "Grey Joggers",
+    "price": 40,
+    "day": 1,
+    "col": [
+     118,
+     118,
+     132
+    ]
+   },
+   {
+    "id": "khaki",
+    "name": "Khaki Chinos",
+    "price": 60,
+    "day": 2,
+    "col": [
+     196,
+     176,
+     136
+    ]
+   },
+   {
+    "id": "tan",
+    "name": "Tan Trousers",
+    "price": 60,
+    "day": 2,
+    "col": [
+     150,
+     130,
+     100
+    ]
+   },
+   {
+    "id": "navy",
+    "name": "Navy Trousers",
+    "price": 60,
+    "day": 2,
+    "col": [
+     52,
+     62,
+     92
+    ]
+   },
+   {
+    "id": "brown",
+    "name": "Brown Cords",
+    "price": 80,
+    "day": 3,
+    "col": [
+     90,
+     70,
+     60
+    ]
+   },
+   {
+    "id": "olive",
+    "name": "Olive Cargo",
+    "price": 100,
+    "day": 3,
+    "col": [
+     98,
+     110,
+     66
+    ]
+   },
+   {
+    "id": "white",
+    "name": "White Pants",
+    "price": 150,
+    "day": 4,
+    "col": [
+     236,
+     234,
+     228
+    ]
+   },
+   {
+    "id": "red",
+    "name": "Red Pants",
+    "price": 150,
+    "day": 4,
+    "col": [
+     176,
+     44,
+     54
+    ]
+   },
+   {
+    "id": "pink",
+    "name": "Pink Pants",
+    "price": 150,
+    "day": 5,
+    "col": [
+     232,
+     150,
+     178
+    ]
+   },
+   {
+    "id": "goldp",
+    "name": "Gold Pants",
+    "price": 30000,
+    "day": 7,
+    "col": [
+     220,
+     178,
+     64
+    ]
+   }
+  ],
+  "shoes": [
+   {
+    "id": "sneaker",
+    "name": "White Sneakers",
+    "price": 50,
+    "day": 1,
+    "col": [
+     240,
+     240,
+     244
+    ]
+   },
+   {
+    "id": "blacksn",
+    "name": "Black Sneakers",
+    "price": 50,
+    "day": 1,
+    "col": [
+     36,
+     36,
+     42
+    ]
+   },
+   {
+    "id": "redsn",
+    "name": "Red Sneakers",
+    "price": 80,
+    "day": 2,
+    "col": [
+     206,
+     48,
+     56
+    ]
+   },
+   {
+    "id": "bluesn",
+    "name": "Blue Sneakers",
+    "price": 80,
+    "day": 2,
+    "col": [
+     64,
+     116,
+     206
+    ]
+   },
+   {
+    "id": "pinksn",
+    "name": "Pink Sneakers",
+    "price": 120,
+    "day": 3,
+    "col": [
+     240,
+     150,
+     186
+    ]
+   },
+   {
+    "id": "boots",
+    "name": "Brown Boots",
+    "price": 150,
+    "day": 3,
+    "col": [
+     112,
+     72,
+     42
+    ]
+   },
+   {
+    "id": "dress",
+    "name": "Dress Shoes",
+    "price": 300,
+    "day": 5,
+    "col": [
+     24,
+     22,
+     28
+    ]
+   },
+   {
+    "id": "goldsh",
+    "name": "Gold Kicks",
+    "price": 20000,
+    "day": 7,
+    "col": [
+     232,
+     192,
+     64
+    ]
+   }
+  ],
+  "hat": [
+   {
+    "id": "none",
+    "name": "No hat",
+    "price": 0,
+    "day": 1
+   },
+   {
+    "id": "capred",
+    "name": "Red Cap",
+    "price": 60,
+    "day": 1,
+    "col": [
+     200,
+     52,
+     60
+    ]
+   },
+   {
+    "id": "capblue",
+    "name": "Blue Cap",
+    "price": 60,
+    "day": 1,
+    "col": [
+     60,
+     100,
+     190
+    ]
+   },
+   {
+    "id": "capblack",
+    "name": "Black Cap",
+    "price": 60,
+    "day": 1,
+    "col": [
+     40,
+     40,
+     48
+    ]
+   },
+   {
+    "id": "beanie",
+    "name": "Orange Beanie",
+    "price": 80,
+    "day": 2,
+    "col": [
+     232,
+     128,
+     52
+    ]
+   },
+   {
+    "id": "beaniep",
+    "name": "Pink Beanie",
+    "price": 80,
+    "day": 2,
+    "col": [
+     240,
+     150,
+     186
+    ]
+   },
+   {
+    "id": "party",
+    "name": "Party Hat",
+    "price": 100,
+    "day": 2,
+    "col": [
+     90,
+     170,
+     240
+    ]
+   },
+   {
+    "id": "bucket",
+    "name": "Bucket Hat",
+    "price": 120,
+    "day": 3,
+    "col": [
+     200,
+     180,
+     132
+    ]
+   },
+   {
+    "id": "beret",
+    "name": "Red Beret",
+    "price": 150,
+    "day": 3,
+    "col": [
+     196,
+     44,
+     56
+    ]
+   },
+   {
+    "id": "phones",
+    "name": "Headphones",
+    "price": 300,
+    "day": 4,
+    "col": [
+     240,
+     240,
+     246
+    ]
+   },
+   {
+    "id": "cowboy",
+    "name": "Cowboy Hat",
+    "price": 400,
+    "day": 5,
+    "col": [
+     150,
+     98,
+     56
+    ]
+   },
+   {
+    "id": "tophat",
+    "name": "Top Hat",
+    "price": 1500,
+    "day": 6,
+    "col": [
+     32,
+     30,
+     38
+    ]
+   },
+   {
+    "id": "crown",
+    "name": "Gold Crown",
+    "price": 100000,
+    "day": 8,
+    "col": [
+     240,
+     196,
+     60
+    ]
+   }
+  ],
+  "glasses": [
+   {
+    "id": "round",
+    "name": "Round Glasses",
+    "price": 80,
+    "day": 1
+   },
+   {
+    "id": "sun",
+    "name": "Sunglasses",
+    "price": 120,
+    "day": 1
+   },
+   {
+    "id": "threed",
+    "name": "3D Glasses",
+    "price": 150,
+    "day": 2
+   },
+   {
+    "id": "cateye",
+    "name": "Cat-Eye Glasses",
+    "price": 200,
+    "day": 3
+   },
+   {
+    "id": "heart",
+    "name": "Heart Shades",
+    "price": 250,
+    "day": 3
+   },
+   {
+    "id": "aviator",
+    "name": "Aviators",
+    "price": 400,
+    "day": 4
+   },
+   {
+    "id": "elegant",
+    "name": "Gold Frames",
+    "price": 1200,
+    "day": 5
+   },
+   {
+    "id": "monocle",
+    "name": "Monocle",
+    "price": 5000,
+    "day": 6
+   },
+   {
+    "id": "diamond",
+    "name": "Diamond Shades",
+    "price": 50000,
+    "day": 8
+   }
+  ]
+ },
+ "legacy": {
+  "sunny": {
+   "top": "sunny",
+   "pants": "jeans"
+  },
+  "midnight": {
+   "top": "midnight",
+   "pants": "black"
+  },
+  "matcha": {
+   "top": "matcha",
+   "pants": "khaki"
+  },
+  "cherry": {
+   "top": "cherry",
+   "pants": "black"
+  },
+  "sky": {
+   "top": "sky",
+   "pants": "grey"
+  },
+  "denim": {
+   "top": "denim",
+   "pants": "black"
+  },
+  "forest": {
+   "top": "forest",
+   "pants": "tan"
+  },
+  "lavender": {
+   "top": "lavender",
+   "pants": "navy"
+  },
+  "cream": {
+   "top": "cream",
+   "pants": "brown"
+  },
+  "varsity": {
+   "top": "varsity",
+   "pants": "black",
+   "shoes": "sneaker"
+  },
+  "camel": {
+   "top": "camel",
+   "pants": "black"
+  },
+  "gold": {
+   "top": "gold",
+   "pants": "black"
+  },
+  "velvet": {
+   "top": "velvet",
+   "pants": "black"
+  },
+  "tux": {
+   "top": "tux",
+   "pants": "black",
+   "shoes": "dress",
+   "glasses": "round"
+  }
+ },
+ "empty": {
+  "Edin": {
+   "top": [],
+   "pants": [
+    "jeans"
+   ],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Gimi": {
+   "top": [],
+   "pants": [],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Lav": {
+   "top": [
+    "denim"
+   ],
+   "pants": [],
+   "shoes": [],
+   "hat": [],
+   "glasses": []
+  },
+  "Artan": {
+   "top": [],
+   "pants": [
+    "grey"
+   ],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Veton": {
+   "top": [],
+   "pants": [],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Medina": {
+   "top": [],
+   "pants": [],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Ado": {
+   "top": [],
+   "pants": [],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  },
+  "Deni": {
+   "top": [],
+   "pants": [],
+   "shoes": [],
+   "hat": [
+    "none"
+   ],
+   "glasses": []
+  }
+ }
+}
