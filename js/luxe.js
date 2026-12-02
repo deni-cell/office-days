@@ -150,8 +150,11 @@ const Luxe = {
   init() {
     const sv = G.save;
     sv.luxe = sv.luxe || {}; sv.setup = sv.setup || {}; sv.turbo = sv.turbo || {};
-    if (!sv.luxeSeen) {                // the first time: point at everything new
-      sv.luxeSeen = true;
+    const KEYS = ["shop:luxe:popcorn", "shop:luxe:espresso", "agency:desks:all", "office:floor:marble", "office:wall:velvet", "office:desk:carbon", "agency:services:manager4", "agency:team:turbo"];
+    const fresh = sv.day <= 1 && !(sv.clientsTotal > 1);              // a brand-new game: nothing here is "new" to you
+    if (fresh && !sv.luxeClean) { sv.luxeClean = true; for (const k of KEYS) delete (sv.fresh || {})[k]; }   // (undo the alerts the first version gave new games)
+    if (!sv.luxeSeen) {                // an older save, the first time: point at everything new
+      sv.luxeSeen = true; if (fresh) return;
       Fresh.add("shop:luxe:popcorn"); Fresh.add("shop:luxe:espresso"); Fresh.add("agency:desks:all");
       Fresh.add("office:floor:marble"); Fresh.add("office:wall:velvet"); Fresh.add("office:desk:carbon");
       if ((sv.manager || 0) >= 3) Fresh.add("agency:services:manager4");
