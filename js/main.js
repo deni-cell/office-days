@@ -6,7 +6,9 @@ const MAP_W = 2688, MAP_H = 1520;
 const DOOR = { x: 2305, y: 48 };
 const WAIT_SPOTS = [{ x: 1990, y: 470 }, { x: 2566, y: 448 }];
 const COFFEE = { x: 2018, y: 604 };                         // stand here to use the coffee machine on the counter
-const WATER = [{ x: 2575, y: 604 }, { x: 420, y: 660 }];     // the two water machines
+const WATER = [{ x: 2575, y: 604, face: 2, gx: 2640, gy: 470 }, { x: 420, y: 660, face: 1, gx: 350, gy: 530 }];   // the two water machines (gx/gy: jug gauge)
+const WC_DOOR = [{ x: 2214, y: 852 }, { x: 2214, y: 1050 }];   // stand here (in the hallway) to use bathroom 0 / 1
+const WC_SEAT = [{ x: 2585, y: 872 }, { x: 2585, y: 1068 }];   // where you'd be, behind the frosted glass
 const WC = [{ x0: 2272, y0: 798, x1: 2688, y1: 882, who: "f" }, { x0: 2272, y0: 990, x1: 2688, y1: 1086, who: "m" }];
 const inWC = (x, y) => WC.findIndex((r) => x > r.x0 - 4 && x < r.x1 && y > r.y0 && y < r.y1 + 8);
 const myWC = () => (G.save && G.save.char === "Medina" ? "f" : "m");
@@ -16,14 +18,16 @@ function wrongWC(x, y) {          // standing in (or in the doorway of) the bath
 let wcWarned = 0;
 function playerFree(x, y) {
   if (!feetFree(x, y)) return false;
+  if (inWC(x, y) >= 0 && !wrongWC(x, y)) return false;          // bathrooms: use the door (E), don't walk in
   if (wrongWC(x, y)) {
-    if (performance.now() - wcWarned > 4000) { wcWarned = performance.now(); toast(myWC() === "m" ? "🚺 That's the women's bathroom." : "🚹 That's the men's bathroom."); }
+    if (performance.now() - wcWarned > 4000) { wcWarned = performance.now(); say(myWC() === "m" ? "🚺 That's the women's bathroom." : "🚹 That's the men's bathroom."); }
     return false;
   }
   return true;
 }
 const COUCH = { x: 2535, y: 1360 };
 const COUCH_SEAT = { x: 2628, y: 1372 };     // hip position when sitting
+const COUCH_BOX = [2566, 1258, 2658, 1488];   // the couch on the map (for the "rest here" glow)
 const PONG = { x: 1290, y: 150 };
 const DAY_START = 9 * 60, DAY_END = 18 * 60, LAST_CLIENT = 16 * 60 + 30;
 const MIN_PER_SEC = 1;                 // game minutes per real second (9 hours = 9 minutes)
@@ -50,13 +54,18 @@ const stars = (score) => score >= 0.85 ? 3 : score >= 0.55 ? 2 : 1;
 const starStr = (n) => "★".repeat(n) + "☆".repeat(3 - n);
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? "");
 
-function loadImg(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("missing " + src)); i.src = src; });
+function loadImg(src, tries = 3) {          // a busy connection can drop one picture out of hundreds: ask again before giving up
+  return new Promise((res, rej) => {
+    const i = new Image(); i.onload = () => res(i);
+    i.onerror = () => tries > 1 ? setTimeout(() => loadImg(src, tries - 1).then(res, rej), 400) : rej(new Error("missing " + src));
+    i.src = src;
+  });
 }
 
 // ---------- sound (tiny synth blips, no files)
 let AC = null;
 function sfx(kind) {
+  if (UI.muted) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const notes = { pop: [660], ok: [523, 784], coin: [988, 1319], step: [440], bad: [220], done: [523, 659, 784, 1047], tick: [880] }[kind] || [600];
@@ -91,13 +100,52 @@ function clientPortraitURL(idx) {
 // ================================================================== UI: toasts, modal, dialog
 function toast(text) {
   const d = document.createElement("div"); d.className = "toast"; d.innerHTML = text;
-  $("#toasts").appendChild(d); setTimeout(() => d.remove(), 3300);
+  const box = $("#toasts"); while (box.children.length >= 3) box.firstChild.remove();
+  box.appendChild(d); setTimeout(() => d.remove(), 3300);
+}
+function say(text, dur) { G.bubble = { text: String(text).replace(/<[^>]+>/g, ""), t: 0, dur: dur || Math.min(5, 2.4 + text.length * 0.03) }; }
+function headPos() {
+  const p = G.player, w = G.world.npcs[G.save.char], seat = G.eating || (G.sitting && G.sitting.where === "stool" ? G.sitting : null);
+  if (seat) { const st = STOOLS[seat.stool]; return { x: st.x, y: st.top ? 412 - 49 * S : st.y - 50 * S }; }
+  if (G.sitting && G.sitting.where === "couch") return { x: COUCH_SEAT.x, y: COUCH_SEAT.y - 46 * S };
+  if (G.sitting && G.sitting.where === "desk") return { x: w.sitX + 72, y: w.sitY + 4 };
+  if (G.busy && G.busy.kind === "wc") return { x: WC_DOOR[G.busy.i].x, y: WC_DOOR[G.busy.i].y - 61 * S };
+  return { x: p.x, y: p.y - 58 * S };
+}
+function drawBubble(dt) {
+  const b = G.bubble; if (!b) return;
+  b.t += dt; if (b.t > b.dur) { G.bubble = null; return; }
+  const { s, ox, oy } = view, d = window.devicePixelRatio || 1, h = headPos();
+  const a = Math.min(1, b.t / 0.15, (b.dur - b.t) / 0.3), fs = 18 * d;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = `700 ${fs}px 'ClearDigits', 'Pixelify Sans', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const bw = ctx.measureText(b.text).width + 26 * d, bh = fs + 18 * d, hx = ox + h.x * s;
+  let X = clamp(hx, bw / 2 + 8 * d, cv.width - bw / 2 - 8 * d), Y = oy + h.y * s - 16 * d - bh / 2 - (1 - Math.min(1, b.t / 0.15)) * 8 * d;
+  let tx = clamp(hx, X - bw / 2 + 16 * d, X + bw / 2 - 16 * d);
+  if (Y - bh / 2 < 74 * d) { X = tx = cv.width / 2; Y = cv.height - 126 * d - bh / 2; }       // no room above your head (top of the screen)
+  ctx.fillStyle = "#fff8ef"; ctx.strokeStyle = "#2b2230"; ctx.lineWidth = 3 * d;
+  ctx.beginPath(); ctx.roundRect(X - bw / 2, Y - bh / 2, bw, bh, 11 * d); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tx - 9 * d, Y + bh / 2 - 1 * d); ctx.lineTo(tx, Y + bh / 2 + 11 * d); ctx.lineTo(tx + 9 * d, Y + bh / 2 - 1 * d); ctx.fill(); ctx.stroke();
+  ctx.fillRect(tx - 8 * d, Y + bh / 2 - 4 * d, 16 * d, 4 * d);
+  ctx.fillStyle = "#2b2230"; ctx.fillText(b.text, X, Y + 1 * d);
+  ctx.restore();
+}
+function floatText(x, y, text, col = "#fff8ef") { (G.floats = G.floats || []).push({ x, y, text, col, t: 0 }); }
+function drawFloats(dt) {
+  const { s, ox, oy } = view;
+  G.floats = (G.floats || []).filter((f) => (f.t += dt) < 1.8);
+  for (const f of G.floats) {
+    const a = f.t < 1.2 ? 1 : 1 - (f.t - 1.2) / 0.6, Y = oy + (f.y - f.t * 50) * s, X = ox + f.x * s;
+    ctx.save(); ctx.globalAlpha = a; ctx.font = `700 ${30 * s}px 'ClearDigits', 'Pixelify Sans', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 7 * s; ctx.strokeStyle = "#2b2230"; ctx.strokeText(f.text, X, Y); ctx.fillStyle = f.col; ctx.fillText(f.text, X, Y); ctx.restore();
+  }
 }
 function showModal(html) {
+  UI.onEsc = null; $("#modal-card").classList.remove("wide", "winbox", "glowbox", "fixed");
   $("#modal").hidden = false; $("#modal-card").innerHTML = html; G.modal = true; G.keys = {};
   return $("#modal-card");
 }
-function closeModal() { $("#modal").hidden = true; $("#modal-card").innerHTML = ""; G.modal = false; G.keys = {}; }
+function closeModal() { $("#modal").hidden = true; $("#modal-card").innerHTML = ""; $("#modal-card").classList.remove("wide", "winbox", "glowbox", "fixed"); UI.onEsc = null; G.modal = false; G.keys = {}; }
 
 function dialog({ name, img, text, tag = "", buttons = [{ label: "OK", value: true }], extra = "" }) {
   return new Promise((resolve) => {
@@ -216,6 +264,9 @@ async function loadAll() {
   jobs.push(loadImg("assets/props/kitchen_table.png").then((i) => G.img.table = i));
   jobs.push(loadImg("assets/props/coffee_machine.png").then((i) => G.img.coffee = i));
   await Shop.load(jobs);
+  await Luxe.load(jobs);
+  Office.load(jobs);
+  Prog.load(jobs);
   G.img.clients = [];
   for (let i = 0; i < G.world.clients; i++) jobs.push(loadImg(`assets/sprites/clients/c${i}.png`).then((im) => G.img.clients[i] = im));
   await Promise.all(jobs);
@@ -229,16 +280,44 @@ function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.sav
 function newSave(char) { return { char, day: 1, money: 0, clientsTotal: 0, tasksTotal: 0, starsTotal: 0, helped: {} }; }
 
 // ================================================================== screens
+const HOWTO_HTML = `<ol class="how-steps">
+  <li><span>👋</span><div><b>Say hi</b><small>Clients walk in at the top. Press E next to them.</small></div></li>
+  <li><span>❗</span><div><b>Do the steps</b><small>Follow the yellow glow to a teammate and play their mini-game.</small></div></li>
+  <li><span>📦</span><div><b>Deliver</b><small>Bring the finished project back for money and XP.</small></div></li>
+  <li><span>⬆️</span><div><b>Grow</b><small>Level up, pick perks and upgrade your agency.</small></div></li></ol>
+  <div class="how-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>E</kbd> interact</span><span><kbd>Esc</kbd> pause</span></div>`;
+
 function titleScreen() {
   G.state = "title"; $("#hud").hidden = true;
   const sv = loadSave();
   const el = $("#screen"); el.hidden = false;
-  el.innerHTML = `<div class="title"><h1>Office Days</h1><p>Nona × Raze · a cozy agency sim</p>
-    <div class="btns">${sv ? `<button class="btn green" id="t-cont">Continue · Day ${sv.day} as ${sv.char}</button>` : ""}
-    <button class="btn" id="t-new">${sv ? "New game" : "Start"}</button></div>
-    <div class="hint">Walk: WASD / arrows · Interact: E</div></div>`;
+  el.innerHTML = `<div class="menu">
+    <div class="menu-logo"><span class="ml-top">NONA × RAZE</span><h1><span>OFFICE</span><span>DAYS</span></h1><p>a cozy agency sim</p></div>
+    <canvas class="menu-crew" width="${TEAM_ORDER.length * 60}" height="72"></canvas>
+    <div class="menu-panel">
+      ${sv ? `<button class="menu-continue" id="t-cont"><img src="${portraitURL(sv.char)}" alt=""><span class="mc-txt"><b>Continue as ${sv.char}</b>
+        <small>Day ${sv.day} · Lv ${sv.level || 1} ${rankOf(sv.level || 1)} · ${money(sv.money)}</small></span><span class="mc-go">▶</span></button>` : ""}
+      <div class="menu-row"><button class="btn ${sv ? "secondary" : "green big"}" id="t-new">${sv ? "✨ New game" : "▶ Start"}</button>
+        <button class="btn secondary" id="t-how">❓ How to play</button><button class="btn secondary" id="t-snd">${UI.muted ? "🔇 Sound off" : "🔊 Sound on"}</button></div>
+      <div class="menu-how" hidden>${HOWTO_HTML}</div>
+    </div>
+    <div class="menu-foot">WASD / arrows to walk · E to interact · Esc to pause</div></div>`;
   if (sv) $("#t-cont").onclick = () => { sfx("ok"); G.save = sv; el.hidden = true; startDay(); };
   $("#t-new").onclick = () => { sfx("ok"); selectScreen(); };
+  $("#t-how").onclick = () => { sfx("pop"); const h = el.querySelector(".menu-how"); h.hidden = !h.hidden; };
+  $("#t-snd").onclick = () => { const m = UI.toggleSound(); $("#t-snd").textContent = m ? "🔇 Sound off" : "🔊 Sound on"; sfx("pop"); };
+  const cvs = el.querySelector(".menu-crew"), x = cvs.getContext("2d"); let f = 0;      // the whole team, walking on the spot
+  const crew = () => {
+    if (G.state !== "title" || !cvs.isConnected) return;
+    x.clearRect(0, 0, cvs.width, cvs.height); x.imageSmoothingEnabled = false;
+    TEAM_ORDER.forEach((n, i) => {
+      const col = [1, 0, 2, 0][(f + i) % 4], bob = (f + i) % 2 ? 0 : 2;
+      x.fillStyle = "rgba(0,0,0,.25)"; x.beginPath(); x.ellipse(i * 60 + 30, 68, 16, 4, 0, 0, 7); x.fill();
+      x.drawImage(G.img[n], col * FW, 0, FW, FH, i * 60 + 6, 4 + bob, FW, FH);
+    });
+    f++; setTimeout(crew, 240);
+  };
+  crew();
 }
 
 function selectScreen() {
@@ -280,7 +359,7 @@ function startDay() {
   G.clock = DAY_START; G.time = 0; G.sitting = null; G.guide = null;
   G.energy = typeof sv.energy === "number" ? sv.energy : 100;
   G.water = typeof sv.water === "number" ? sv.water : 100; G.thirstShown = false;
-  G.nextSpawn = DAY_START + rand(6, 15); G.tiredShown = false; G.clients = []; G.projects = []; G.usedSprites.clear();
+  G.nextSpawn = DAY_START + rand(3, 6); G.tiredShown = false; G.clients = []; G.projects = []; G.usedSprites.clear();
   if (!sv.today) { sv.dayStartMoney = sv.money; sv.dayStartClients = sv.clientsTotal; }
   G.today = sv.today || { earned: 0, clients: 0, tasks: 0, stars: 0, helped: {} };
   G.npc = {}; G.waitingFor = null;
@@ -291,6 +370,7 @@ function startDay() {
   G.player = { name: G.save.char, x: p.x, y: p.y, dir: 0, dist: 0, moving: false };
   G.tutorial = G.save.day === 1 ? 1 : 0;
   Shop.startDay();
+  Prog.init(); Office.init(); Agency.startDay(); Luxe.init(); Jobs.init(); Prog.startDay(); Shop.renderDock();
   renderProjects(); renderCurseBadge();
   if (G.forceIntro || !introSeen()[G.save.char]) setTimeout(runIntro, 600);   // a new game always gets the full tour
   G.forceIntro = false;
@@ -298,35 +378,76 @@ function startDay() {
 
 }
 
-async function endDay() {
+// the big one: a full-screen celebration, not just another popup
+async function endDay(reason) {
   Shop.stopPlacing();
   G.state = "summary";
   for (const c of G.clients) c.leaving = true;
   G.projects = []; renderProjects();
   G.prompt = null; $("#prompt").hidden = true;
+  if (G.modal) UI.close();
   const t = G.today, sv = G.save;
   const best = Object.entries(t.helped).sort((a, b) => b[1] - a[1])[0];
+  const gr = Prog.grade(); if (gr.xp) Prog.addXP(gr.xp, true);
+  const goal = dayGoal(sv.day), closing = reason === "closing", day = sv.day;
+  const dayXP = t.xp || 0, qs = t.quests || [], qDone = qs.filter((q) => q.done).length;
+  const lvUp = sv.level - (t.lvStart == null ? sv.level : t.lvStart), need = Prog.need(sv.level), pct = Math.min(100, sv.xp / need * 100);
+  const avg = t.tasks ? t.stars / t.tasks : 0, chests = Prog.chests();
   sv.day += 1; sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
-  const avg = t.tasks ? Math.round(t.stars / t.tasks) : 0;
-  const card = showModal(`<div class="payday dayend"><div class="confetti">${Array.from({ length: 40 }, (_, i) =>
-      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.9}s;background:${["#f2a65a", "#7cc6a6", "#f08fb0", "#7aa7e8", "#ffe08a"][i % 5]}"></i>`).join("")}</div>
-    <div class="sun">🌇</div>
-    <h3 class="dayend-title">Day ${sv.day - 1} complete!</h3>
-    <p class="quote2">The team waves goodbye. See you tomorrow!</p>
-    <div class="bigmoney">+$<b>0</b></div>
-    <div class="pstars">${[0, 1, 2].map((i) => `<span class="${i < avg ? "on" : ""}" style="animation-delay:${1.4 + i * 0.22}s">★</span>`).join("")}</div>
-    <div class="tiles">
-      <div class="tile" style="animation-delay:.3s"><b>${t.clients}</b><span>clients</span></div>
-      <div class="tile" style="animation-delay:.45s"><b>${t.tasks}</b><span>tasks</span></div>
-      ${best ? `<div class="tile mvp" style="animation-delay:.6s"><img src="${portraitURL(best[0])}"><span>MVP · ${best[0]}</span></div>` : ""}
-    </div>
-    <div class="breakdown">Bank total ${money(sv.money)} · ${sv.clientsTotal} clients all-time</div>
-    <div class="actions" style="justify-content:center"><button class="btn secondary" id="e-menu">Main menu</button><button class="btn green" id="e-next">Start day ${sv.day} ▶</button></div></div>`);
+
+  // six bright tiles, nothing else: each pops in, its number counts up, a goal you hit gets a sticker
+  const cnt = (to, from = 0) => `<i class="de-num" data-from="${from}" data-to="${to}">${from.toLocaleString()}</i>`;
+  const tile = (ic, big, small, cls = "", win = false) => `<div class="de-tile ${cls}${win ? " win" : ""}"><span>${ic}</span><b>${big}</b><small>${small}</small>${win ? `<em>✓</em>` : ""}</div>`;
+  const ov = document.createElement("div"); ov.id = "dayend"; ov.className = `g-${gr.g}`;
+  ov.innerHTML = `<div class="de-rays"></div><div class="confetti">${Array.from({ length: 70 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 2.4}s;animation-duration:${2.2 + Math.random() * 1.6}s;background:${["#f2a65a", "#7cc6a6", "#f08fb0", "#7aa7e8", "#ffe08a", "#c9a7ff"][i % 6]}"></i>`).join("")}</div>
+    <div class="de-box">
+      <div class="de-banner"><small>${closing ? "🌙 CLOSING TIME" : "🌇 DAY COMPLETE"}</small><h1>Day ${day}</h1></div>
+      <div class="de-main">
+        <div class="de-tiles">
+          ${tile("💰", `$${cnt(t.earned)}`, "earned today", "money")}
+          ${tile("👥", `${cnt(t.clients)}/${goal}`, "clients", "", t.clients >= goal)}
+          ${tile("⭐", t.tasks ? starStr(Math.round(avg)) : "—", `${t.tasks} task${t.tasks === 1 ? "" : "s"}`, "stars", t.tasks > 0 && avg >= 2.5)}
+          ${tile("📋", `${cnt(qDone)}/${qs.length}`, "quests", "", qs.length > 0 && qDone === qs.length)}
+          ${tile("🏦", `$${cnt(sv.money, Math.max(0, sv.money - t.earned))}`, "in the bank")}
+          ${best ? `<div class="de-tile mvp"><span><img src="${portraitURL(best[0])}" alt=""></span><b>${best[0]}</b><small>teammate of the day</small></div>` : tile("✨", `+${cnt(dayXP)}`, "XP today")}
+        </div>
+      </div>
+      <div class="de-xp"><div class="me-ring big" style="--p:${pct}%"><img src="${portraitURL(sv.char)}" alt=""><b>${sv.level}</b></div>
+        <div class="de-xpmain"><div class="de-xptop"><b>${rankOf(sv.level)}</b><span>+${dayXP} XP today</span></div>
+          <div class="xpbar big"><i></i></div>
+          <small>${sv.xp}/${need} XP to Level ${sv.level + 1}${lvUp > 0 ? ` · <b class="de-up">⬆️ ${lvUp} level-up${lvUp > 1 ? "s" : ""} today!</b>` : ""}</small></div></div>
+      <div class="de-chest" hidden></div>
+      <div class="de-actions"><button class="btn secondary" id="e-menu">🏠 Main menu</button>
+        <button class="btn green big" id="e-next">${chests ? (chests > 1 ? "Open your 2 chests 🎁" : "Open your chest 🎁") : `Start day ${sv.day} ▶`}</button></div>
+    </div>`;
+  document.body.appendChild(ov); G.modal = true; G.keys = {};
+  // the show: banner, tiles popping one by one with their numbers counting up, XP filling
   sfx("done");
-  const el = card.querySelector(".bigmoney b"); let k = 0;
-  setTimeout(() => { const iv = setInterval(() => { k++; el.textContent = Math.round(t.earned * k / 30).toLocaleString(); if (k % 4 === 0) sfx("tick"); if (k >= 30) { clearInterval(iv); sfx("coin"); } }, 40); }, 600);
-  card.querySelector("#e-next").onclick = () => { closeModal(); startDay(); };
-  card.querySelector("#e-menu").onclick = () => { closeModal(); titleScreen(); };
+  ov.querySelectorAll(".de-tile").forEach((el, n) => setTimeout(() => {
+    if (!ov.isConnected) return;
+    sfx("pop");
+    const c = el.querySelector(".de-num"); if (!c) return;
+    const from = +c.dataset.from, to = +c.dataset.to, coin = el.classList.contains("money"); let k = 0;
+    const iv = setInterval(() => {
+      k++; c.textContent = Math.round(from + (to - from) * k / 24).toLocaleString();
+      if (coin && k % 4 === 0) sfx("tick");
+      if (k >= 24) { clearInterval(iv); if (coin) sfx("coin"); }
+    }, 30);
+  }, 650 + n * 140));
+  setTimeout(() => { const bar = ov.querySelector(".de-xp .xpbar i"); if (bar) bar.style.width = pct + "%"; sfx("ok"); }, 1900);
+  const leave = () => { ov.remove(); G.modal = false; };
+  ov.querySelector("#e-menu").onclick = () => { sfx("pop"); leave(); titleScreen(); };
+  ov.querySelector("#e-next").onclick = async () => {
+    sfx("pop");
+    if (chests && !ov.dataset.chested) {
+      ov.dataset.chested = "1";
+      ov.querySelector(".de-main").hidden = true; ov.querySelector(".de-xp").hidden = true; ov.querySelector(".de-actions").hidden = true;
+      const host = ov.querySelector(".de-chest"); host.hidden = false;
+      try { await Prog.openChests(chests, host); } catch (err) { console.error(err); }   // a chest must never stop the next day
+    }
+    leave(); startDay();
+  };
 }
 
 // ================================================================== first-time intro
@@ -402,10 +523,12 @@ function placeTourCard(card, rects) {
 function spawnClient() {
   const free = WAIT_SPOTS.findIndex((s) => !G.clients.some((c) => c.spotIdx === WAIT_SPOTS.indexOf(s) && !c.gone));
   if (free < 0) return;
-  let idx; do { idx = Math.floor(Math.random() * G.img.clients.length); } while (G.usedSprites.has(idx) && G.usedSprites.size < G.img.clients.length);
+  let idx; do { idx = Math.floor(Math.random() * G.img.clients.length); }
+  while ((G.usedSprites.has(idx) && G.usedSprites.size < G.img.clients.length - 1) || (G.save.manager && idx === G.save.managerIdx));
   G.usedSprites.add(idx);
   const experienced = G.save.clientsTotal >= 2;
-  const pool = PROJECTS.filter((p) => experienced || p.stages.length <= 2);
+  const minSteps = experienced ? Agency.minSteps() : 1;
+  const pool = PROJECTS.filter((p) => (experienced || p.stages.length <= 2) && p.stages.length >= minSteps);
   const tpl = pick(pool);
   const item = ((tpl.name.match(/logo|post|video|website|app|brand|page/i) || ["logo"])[0]).toLowerCase();
   const persona = pick(Object.keys(PERSONALITIES));
@@ -419,8 +542,10 @@ function spawnClient() {
   const client = { id: proj.id, idx, name: pick(G.world.clientFemale && G.world.clientFemale[idx] ? CLIENT_NAMES_F : CLIENT_NAMES_M), x: DOOR.x, y: DOOR.y, dir: 0, dist: 0, spotIdx: free,
     path: findPath(DOOR, WAIT_SPOTS[free]), state: "arriving", coffee: 100, proj };
   proj.client = client;
-  G.clients.push(client); G.projects.push(proj); G.nextSpawn = G.clock + rand(45, 95);
-  sfx("ok"); toast(`🚪 A new client walked in: <b>${client.name}</b> from ${brief.business}`);
+  Agency.shapeProject(tpl, proj, client);
+  G.clients.push(client); G.projects.push(proj); G.nextSpawn = G.clock + rand(22, 38) / Boost.mult("flow");
+  if (Prog.dressClient(client, proj)) sfx("done");
+  else { sfx("ok"); toast(`🚪 A new client walked in: <b>${client.name}</b> from ${brief.business}`); }
   renderProjects();
 }
 function assignWho(game) {
@@ -461,9 +586,12 @@ function updateClients(dt, running) {
       if (c.state === "toSeat") { c.state = "seated"; c.dir = 0; }
       if (c.state === "leaving") c.gone = true;
     }
+    if (c.wantSeat && c.state === "waiting" && !c.leaving && !Shop.seatBusy(c.seat)) {   // their seat is free again
+      c.wantSeat = false; c.spotIdx = -1; c.state = "toSeat"; c.path = findPath(c, G.world.clientSeats[c.seat]);
+    }
     if (c.leaving && c.state !== "leaving") { c.state = "leaving"; c.path = findPath(c, DOOR); }
     if (running && !c.mad && c.coffee <= 0 && c.proj.stage >= 0 && !c.proj.ready && !c.leaving) clientStormsOff(c);
-    if (running && (c.state === "waiting" || c.state === "seated" || c.state === "toSeat") && c.proj.stage >= 0) c.coffee = Math.max(0, c.coffee - dt * MIN_PER_SEC * (100 / 200) * PERSONALITIES[c.proj.persona].drain * (curseOn("patience") ? 0 : curseOn("golden") ? 2 : 1));
+    if (running && (c.state === "waiting" || c.state === "seated" || c.state === "toSeat") && c.proj.stage >= 0) c.coffee = Math.max(0, c.coffee - dt * MIN_PER_SEC * (100 / 200) * PERSONALITIES[c.proj.persona].drain * Prog.drainMult(c) * (curseOn("patience") ? 0 : curseOn("golden") ? 2 : 1));
   }
   const before = G.clients.length;
   G.clients = G.clients.filter((c) => !c.gone);
@@ -476,8 +604,8 @@ function clientStormsOff(c) {
   G.save.money -= fine;
   G.projects = G.projects.filter((x) => x !== p);
   if (G.waitingFor && !activeTasks().some((x) => x.t.who === G.waitingFor)) G.waitingFor = null;
-  G.nextSpawn = Math.max(G.nextSpawn, G.clock + rand(20, 40));
-  sfx("bad"); toast(`😠 ${c.name} got tired of waiting and stormed out.${fine ? ` −${money(fine)}` : ""}`);
+  G.nextSpawn = Math.max(G.nextSpawn, G.clock + rand(6, 12));
+  Prog.onStorm(); sfx("bad"); toast(`😠 ${c.name} got tired of waiting and stormed out.${fine ? ` −${money(fine)}` : ""}`);
   saveProgress(); renderProjects();
 }
 
@@ -487,6 +615,12 @@ function interactables() {
   const myTask = tasks.find((x) => x.t.who === me);
   if (G.sitting) {
     if (G.sitting.where === "desk" && myTask) return [{ x: G.player.x, y: G.player.y, r: 9999, kind: "desk", task: myTask, label: `Work: ${GAMES[myTask.t.game].task}` }];
+    const l = G.today.lunch;
+    if (G.sitting.where === "stool" && l && l.ready && !l.eaten) {
+      const o = Shop.lunchOpen();
+      return [o.ok ? { x: G.player.x, y: G.player.y, r: 9999, kind: "shop:eat", label: `Eat ${Shop.lunchFood().icon}` }
+        : { x: G.player.x, y: G.player.y, r: 9999, kind: "shop:wait", label: `Waiting for the team… ${o.seated}/${o.total} 🍽️` }];
+    }
     return [{ x: G.player.x, y: G.player.y, r: 9999, kind: "getup", label: "Get up (or just walk)" }];
   }
   for (const n of TEAM_ORDER) {
@@ -504,12 +638,23 @@ function interactables() {
   for (const c of G.clients) {
     if (c.state !== "waiting" && c.state !== "seated") continue;
     const p = c.proj;
-    const label = p.stage < 0 ? `Say hi to ${c.name}` : p.ready ? `Deliver the ${p.title.toLowerCase()} to ${c.name}` : `Top up ${c.name}'s coffee`;
-    list.push({ x: c.x, y: c.y, r: c.state === "seated" ? 215 : 115, kind: "client", c, label });
+    const label = p.stage < 0 ? `Say hi to ${c.name}` : p.ready ? `Deliver the ${p.title.toLowerCase()} to ${c.name}` : c.coffee < 97 ? `Top up ${c.name}'s coffee ☕` : `Chat with ${c.name}`;
+    const prio = p.stage < 0 || p.ready ? 120 : c.coffee < 97 ? 70 : -80;          // a chat never beats a stool or the coffee machine
+    list.push({ x: c.x, y: c.y, r: c.state === "seated" ? 215 : 125, kind: "client", c, label, prio });
+    if (c.state === "seated") list.push({ x: c.x, y: 604, r: 115, kind: "client", c, label, prio });   // …and from the front of the table, right across from them
   }
-  list.push({ x: COFFEE.x, y: COFFEE.y, r: 105, kind: "coffee", label: "Make a coffee ☕" });
-  for (const w of WATER) list.push({ x: w.x, y: w.y, r: 100, kind: "water", label: "Drink some water 💧" });
-  list.push({ x: COUCH.x, y: COUCH.y, r: 110, kind: "couch", label: `Chill on the couch${["Gimi", "Edin"].includes(me) ? "" : " with Gimi & Edin"} 🛋️` });
+  list.push({ x: COFFEE.x, y: COFFEE.y, r: 40, kind: "coffee", label: "Grab a coffee ☕" });
+  WATER.forEach((w, i) => {
+    const cups = G.today.cups ? G.today.cups[i] : 1, jug = (G.save.bag && G.save.bag.jug) || 0;
+    if (jug && cups < 3) list.push({ x: w.x, y: w.y, r: 100, kind: "jug", i, label: "Swap in your fresh water jug 🫙" });
+    else if (cups > 0) list.push({ x: w.x, y: w.y, r: 100, kind: "water", i, label: "Drink some water 💧" });
+    else list.push({ x: w.x, y: w.y, r: 100, kind: "waterout", i, label: "Water's out · free jug at Zeko's 🫙" });
+  });
+  WC.forEach((r, i) => {
+    if (r.who !== myWC() || wcBusy(i)) return;                   // someone's in there: the door does nothing
+    list.push({ x: WC_DOOR[i].x, y: WC_DOOR[i].y, r: 95, kind: "wc", i, label: "Use the bathroom 🚽" });
+  });
+  list.push({ x: COUCH.x, y: COUCH.y, r: 110, kind: "couch", label: G.energy < 25 ? "Rest on the couch ⚡" : `Chill on the couch${["Gimi", "Edin"].includes(me) ? "" : " with Gimi & Edin"} 🛋️` });
   list.push({ x: PONG.x, y: PONG.y, r: 270, kind: "pong", label: "Play ping pong 🏓" });
   Shop.interactables(list);
   return list;
@@ -517,10 +662,12 @@ function interactables() {
 function nearestInteractable() {
   const p = G.player; let best = null, bd = 1e9;
   for (const it of interactables()) {
-    let d = Math.hypot(it.x - p.x, it.y - p.y);
-    if (it.task) d -= 25;                          // prefer task targets when crowded
+    const raw = Math.hypot(it.x - p.x, it.y - p.y);
+    if (raw >= it.r) continue;                     // reach is the real distance…
+    let d = raw;
+    if (it.task) d -= 25;                          // …but when several are in reach, tasks and important things win
     if (it.prio) d -= it.prio;
-    if (d < it.r && d < bd) { bd = d; best = it; }
+    if (d < bd) { bd = d; best = it; }
   }
   return best;
 }
@@ -536,6 +683,7 @@ async function interact(it) {
     if (st && st.state !== "sit") return dialog({ name: it.name, tag: TEAM[it.name].role, img: G.img[it.name],
       text: it.here ? pick(["Just taking a little break!", "Back at my desk in a minute.", "Needed to stretch my legs."]) : `${it.name} isn't at their desk right now — ${st.spot.label}.` });
     const lock = lockedFor(it.name);
+    if (G.energy <= ENERGY_EMPTY) return showTired();
     if (G.energy < 25) return dialog({ name: it.name, tag: TEAM[it.name].role, img: G.img[it.name], text: tiredLine(it.name) });
     const text = !lock ? pick(IDLE_LINES[it.name])
       : lock.p.stage < 0 ? `Go say hi to ${lock.p.client.name} in the kitchen first — then we can get started.`
@@ -546,14 +694,14 @@ async function interact(it) {
   if (it.kind === "sitdesk") return sitDown("desk");
   if (it.kind === "pong") return pingPong();
   if (it.kind === "client") return clientAction(it.c);
-  if (it.kind === "water") {
-    if (G.water >= 98) return toast("💧 You're not thirsty right now.");
-    sfx("pop"); await fade(300); G.water = 100; G.thirstShown = false; sfx("ok"); saveProgress();
-    return toast("💧 Ahh, refreshing. Hydration full!");
+  if (it.kind === "water" || it.kind === "coffee" || it.kind === "wc") return startBusy(it);
+  if (it.kind === "jug") {
+    G.save.bag.jug--; G.today.cups[it.i] = CUPS_MAX; sfx("ok");
+    floatText(WATER[it.i].gx, WATER[it.i].gy - 30, "🫙 Fresh jug!", "#9fdcff"); saveProgress(); return;
   }
-  if (it.kind === "coffee") {
-    sfx("pop"); await fade(500); G.clock += 10; sfx("ok");
-    return toast(pick(["☕ Mmm, fresh coffee.", "☕ That hits the spot.", "☕ Coffee break!"]));
+  if (it.kind === "waterout") {
+    if (!Shop.unlocked()) return say("💧 The water's out…");
+    return Shop.open("drinks");
   }
   if (it.kind === "couch") return sitDown("couch");
 }
@@ -564,28 +712,33 @@ async function clientAction(c) {
     await dialog({ name: c.name, tag: b.business, img: G.img.clients[c.idx],
       text: `Hi! I need a <b>${p.title.toLowerCase()}</b>.<br><span class="soft">I'll wait in the kitchen with a coffee ☕</span>`,
       buttons: [{ label: "On it!", value: true, cls: "green" }] });
-    p.stage = 0; sfx("ok");
-    const used = G.clients.filter((o) => o !== c && o.seat !== undefined && !o.leaving).map((o) => o.seat);
-    c.seat = [0, 1].find((i) => !used.includes(i)) ?? 0;
-    Shop.freeStool(c.seat);
-    const seat = G.world.clientSeats[c.seat];
-    c.spotIdx = -1; c.state = "toSeat"; c.path = findPath(c, seat);
-    if (G.tutorial === 1) { G.tutorial = 2; setTimeout(() => toast("Follow the ❗ marker — one step at a time"), 1500); }
-    renderProjects(); return;
+    sfx("ok"); seatClient(c); return;
   }
   if (p.ready) return deliver(c);
-  if (c.coffee > 85) return dialog({ name: c.name, tag: b.business, img: G.img.clients[c.idx], text: pick(["All good here, thanks!", "Still sipping, no worries.", "Love the office, by the way."]) });
-  c.coffee = 100; sfx("pop");
-  toast(`☕ Topped up ${c.name}'s coffee. Happier client, bigger tip!`);
+  if (c.coffee >= 97) return dialog({ name: c.name, tag: b.business, img: G.img.clients[c.idx], text: pick(["All good here, thanks!", "Still sipping, no worries.", "Love the office, by the way."]) });
+  c.coffee = 100; sfx("pop"); Prog.ev("topup");
+  floatText(c.x, c.y - 210, "☕ Topped up!", "#fff8ef"); say("☕ Fresh coffee, bigger tip");
+}
+function seatClient(c) {                          // after hello: they head for a seat at the kitchen table
+  const p = c.proj;
+  p.stage = 0;
+  {
+    const used = G.clients.filter((o) => o !== c && o.seat !== undefined && !o.leaving).map((o) => o.seat);
+    c.seat = [0, 1].find((i) => !used.includes(i)) ?? 0;
+    if (Shop.seatBusy(c.seat)) {                  // lunch is on and someone's in their seat: they wait right here
+      c.wantSeat = true; toast(`☕ ${c.name} will wait by the counter until a seat frees up.`);
+    } else {
+      const seat = G.world.clientSeats[c.seat];
+      c.spotIdx = -1; c.state = "toSeat"; c.path = findPath(c, seat);
+    }
+    if (G.tutorial === 1) { G.tutorial = 2; setTimeout(() => toast("Follow the ❗ marker — one step at a time"), 1500); }
+    renderProjects();
+  }
 }
 
 async function doTask({ p, t }, who) {
   const me = G.save.char, own = who === me || TEAM[me].skills.includes(t.game);
-  if (G.energy <= 10) {
-    return dialog({ name: who, tag: TEAM[who].role, img: G.img[who], text: who === me
-      ? "You're way too tired to focus. Go chill on the couch with Gimi & Edin first."
-      : tiredLine(who) });
-  }
+  if (G.energy <= ENERGY_EMPTY) return showTired();
   const st = G.npc[who];
   if (st && st.state !== "sit") {
     if (st.state === "back") return toast(`⏳ ${who} is on the way back — hang tight!`);
@@ -596,39 +749,85 @@ async function doTask({ p, t }, who) {
     return toast(`⏳ ${who} is heading back to their desk…`);
   }
   const low = G.energy < 25;
-  const timeMult = (own ? 1.35 : 1) * (low ? 0.75 : 1);
+  const timeMult = (own ? 1.35 : 1) * (low ? 0.75 : 1) * Prog.timeMult() * Agency.timeMult(who);
   let score;
   if (curseOn("brilliance") && G.today.curse.uses > 0) {
     G.today.curse.uses--; score = 1; sfx("done");
     await fade(450); toast(`✨ Stroke of Genius — done in a flash! (${G.today.curse.uses} left)`); renderCurseBadge();
+  } else if (Prog.lucky()) {
+    score = 1; sfx("done"); toast("🍀 <b>Lucky break!</b> Instant ★★★");
   } else {
     score = await MG.play(t.game, { project: p, brief: p.brief, who, own, low, timeMult, picky: p.persona === "picky" });
     if (score === null) return;                     // "Later"
   }
   if (low) score *= 0.85;
+  const info = finishTask(p, t, who, score, own, low);
+  await taskResult(info, who);
+  if (info.msg) toast(info.msg);
+  checkTired();
+}
+// what a project is worth right now (steps not done yet count as a solid ★★)
+function projectValue(c) {
+  const p = c.proj, per = PERSONALITIES[p.persona], tasks = p.stages.flat();
+  const avg = tasks.reduce((s, t) => s + (t.done ? t.score : 0.7), 0) / tasks.length;
+  const quality = (p.persona === "picky" ? 0.4 + 0.7 * avg : 0.6 + 0.5 * avg) * (c.coffee <= 0 ? 0.85 : 1);
+  const tip = p.base * 0.2 * (c.coffee / 100) * per.tip * Prog.tipMult();
+  return Math.round((p.base * quality + tip) * (curseOn("golden") ? 2 : curseOn("patience") ? 0.6 : 1) * Shop.payMult(p) * Prog.payMult(c));
+}
+// after every task: exactly what you just earned
+function taskResult(info, who) {
+  return new Promise((resolve) => {
+    const st = info.st, title = st === 3 ? "Amazing work!" : st === 2 ? "Nice job!" : "Done. It'll do!";
+    const won = info.quests.filter((q) => q.done);
+    const card = showModal(`<div class="result tr"><div class="tr-stars">${[0, 1, 2].map((i) => `<span class="${i < st ? "on" : ""}" style="animation-delay:${0.1 + i * 0.18}s">★</span>`).join("")}</div>
+      <h3>${title}</h3><div class="tr-xp">+${info.xp} XP</div>
+      ${won.length ? `<div class="tr-quests">${won.map((q) => `<span class="done">📋 Quest done: ${q.text}</span>`).join("")}</div>` : ""}
+      <div class="actions" style="justify-content:center"><button class="btn green big">Continue</button></div></div>`);
+    sfx(st === 3 ? "done" : "ok");
+    let active = true;
+    const go = () => { if (!active) return; active = false; removeEventListener("keydown", onKey); closeModal(); resolve(); };
+    const onKey = (e) => { if (e.key === "Enter" || e.key === "e" || e.key === "E") { e.preventDefault(); e.stopImmediatePropagation(); go(); } };
+    card.querySelector("button").onclick = go;
+    setTimeout(() => { if (active) addEventListener("keydown", onKey); }, 350);
+  });
+}
+
+function finishTask(p, t, who, score, own, low, auto) {
+  const me = G.save.char, cl = p.client, v0 = projectValue(cl), q0 = (G.today.quests || []).map((q) => q.have);
+  score = Agency.scoreFloor(who, score);
   t.done = true; t.score = score; t.own = own;
-  G.energy = Math.max(0, G.energy - (own ? 10 : 15));
+  if (!auto) { G.energy = Math.max(0, G.energy - (own ? 10 : 15)); Jobs.speedUp(2); }
   G.today.tasks++; G.today.stars += stars(score); G.save.tasksTotal++; G.save.starsTotal += stars(score);
-  if (who !== me) { G.today.helped[who] = (G.today.helped[who] || 0) + 1; G.save.helped[who] = (G.save.helped[who] || 0) + 1; }
+  const got = Prog.onTask(stars(score), who, own, auto);
+  let msg = "", next = "";
+  if (who !== me && !auto) { G.today.helped[who] = (G.today.helped[who] || 0) + 1; G.save.helped[who] = (G.save.helped[who] || 0) + 1; }
   if (t.game === "chat") p.briefKnown = true;
   if (p.stages[p.stage].every((x) => x.done)) {
     p.stage++;
-    if (p.stage >= p.stages.length) { p.ready = true; toast(`✅ Done! Bring it to <b>${p.client.name}</b> in the kitchen.`); }
-    else { const nx = p.stages[p.stage][0]; toast(`➡️ Next: <b>${nx.who === me ? "your desk" : nx.who}</b> — ${GAMES[nx.game].task.toLowerCase()}`); }
+    if (p.stage >= p.stages.length) { p.ready = true; msg = `✅ Done! Bring it to <b>${p.client.name}</b> in the kitchen.`; }
+    else { const nx = p.stages[p.stage][0]; next = nx.who === me ? "your desk" : nx.who; msg = `➡️ Next: <b>${next}</b> — ${GAMES[nx.game].task.toLowerCase()}`; }
   }
-  checkTired();
+  if (auto && msg) toast(msg);
   saveProgress(); renderProjects();
+  const all = p.stages.flat(), value = projectValue(cl);
+  return { st: stars(score), xp: got.xp, step: all.filter((x) => x.done).length, steps: all.length, ready: p.ready, client: cl.name,
+    next: next || "more to do", value, gain: value - v0, msg, quests: (G.today.quests || []).filter((q, i) => q.have !== q0[i]) };
 }
 
-async function deliver(c) {
+function payout(c) {
   const p = c.proj, per = PERSONALITIES[p.persona], tasks = p.stages.flat();
   const avg = tasks.reduce((s, t) => s + t.score, 0) / tasks.length;
   const quality = (p.persona === "picky" ? 0.4 + 0.7 * avg : 0.6 + 0.5 * avg) * (c.coffee <= 0 ? 0.85 : 1);
   const pay = p.base * quality + tasks.filter((t) => t.own).length * 5;
-  const tip = p.base * 0.2 * (c.coffee / 100) * per.tip;
-  const total = Math.round((pay + tip) * (curseOn("golden") ? 2 : curseOn("patience") ? 0.6 : 1) * Shop.payMult(p));
+  const tip = p.base * 0.2 * (c.coffee / 100) * per.tip * Prog.tipMult();
+  const bonus = Prog.payParts(c);
+  const total = Math.round((pay + tip) * (curseOn("golden") ? 2 : curseOn("patience") ? 0.6 : 1) * Shop.payMult(p) * Prog.payMult(c));
   const st = stars(avg);
   const reaction = c.coffee <= 0 ? "Finally! Took a while, but it's nice." : st === 3 ? "This is perfect. We love it!" : st === 2 ? "Really nice work, thank you!" : "It's okay — thanks for the effort!";
+  return { pay, tip, bonus, total, st, reaction };
+}
+async function deliver(c) {
+  const p = c.proj, { pay, tip, bonus, total, st, reaction } = payout(c);
   await new Promise((resolve) => {
     const card = showModal(`<div class="payday"><div class="confetti">${Array.from({ length: 26 }, (_, i) =>
       `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.6}s;background:${["#f2a65a", "#7cc6a6", "#f08fb0", "#7aa7e8", "#ffe08a"][i % 5]}"></i>`).join("")}</div>
@@ -637,6 +836,7 @@ async function deliver(c) {
       <div class="pstars">${[0, 1, 2].map((i) => `<span class="${i < st ? "on" : ""}" style="animation-delay:${0.25 + i * 0.22}s">★</span>`).join("")}</div>
       <div class="bigmoney">+$<b>0</b></div>
       <div class="breakdown">${p.title} ${money(pay)} · Coffee tip ☕ ${money(tip)}</div>
+      ${bonus.length ? `<div class="bonus-row">${bonus.map(([l]) => `<span class="bpill">${l}</span>`).join("")}</div>` : ""}
       <div class="actions" style="justify-content:center"><button class="btn green">Collect ${money(total)}</button></div></div>`);
     card.querySelector(".pic").appendChild(portraitCanvas(G.img.clients[c.idx], 110));
     const el = card.querySelector(".bigmoney b"); let k = 0;
@@ -647,26 +847,115 @@ async function deliver(c) {
     card.querySelector("button").onclick = go;
     setTimeout(() => { if (active) addEventListener("keydown", onKey); }, 600);
   });
+  finishDeliver(c, total, st);
+}
+function finishDeliver(c, total, st) {
+  const p = c.proj;
+  Jobs.speedUp(5);
   G.save.money += total; G.save.clientsTotal++; Shop.renderDock(); G.today.earned += total; G.today.clients++;
+  Prog.onDeliver(c, total, st);
   G.projects = G.projects.filter((x) => x !== p);
-  G.nextSpawn = Math.max(G.nextSpawn, G.clock + rand(25, 50));
+  G.nextSpawn = Math.max(G.nextSpawn, G.clock + rand(6, 12));
   c.leaving = true; saveProgress(); renderProjects();
   if (G.today.clients >= dayGoal(G.save.day)) setTimeout(() => { if (G.state === "play") endDay(); }, 1800);
-  else if (!G.save.shopTour) setTimeout(() => { if (G.state === "play" && !G.modal) Shop.tour(); }, 900);
+  else if (!G.save.shopTour) G.tourAt = G.time + 0.9;          // Lav's shop tour, right after the first client (waits for any open window)
 }
 function saveProgress() { G.save.today = G.today; G.save.energy = Math.round(G.energy); G.save.water = Math.round(G.water); Shop.save(); writeSave(); }
 
+// ================================================================== little moments: coffee, water, bathroom
+const BUSY_DUR = { coffee: 3.2, water: 2.2, wc: 4.6 };
+function wcBusy(i) { return Object.values(G.npc).some((n) => n.state !== "sit" && inWC(n.x, n.y) === i); }
+function startBusy(it) {
+  const p = G.player;
+  if (it.kind === "water" && G.water >= 97) return say("💧 Not thirsty");
+  G.busy = { kind: it.kind, i: it.i, t: 0, dur: BUSY_DUR[it.kind] };
+  G.keys = {}; G.guide = null; sfx("pop");
+  if (it.kind === "coffee") { p.x = COFFEE.x; p.y = COFFEE.y; p.dir = 0; }
+  if (it.kind === "water") { const w = WATER[it.i]; p.x = w.x; p.y = w.y; p.dir = w.face; }
+  if (it.kind === "wc") { p.x = WC_DOOR[it.i].x; p.y = WC_DOOR[it.i].y; p.dir = 2; }
+}
+function updateBusy(dt) {
+  const b = G.busy, p = G.player; b.t += dt;
+  if (b.kind === "coffee" && b.t > 1.3 && !b.ping) { b.ping = true; sfx("tick"); }
+  if (b.t < b.dur) return;
+  G.busy = null;
+  if (b.kind === "coffee") {
+    const add = Math.min(Prog.coffeeEnergy(), 100 - G.energy);
+    G.energy = Math.min(100, G.energy + Prog.coffeeEnergy()); G.clock += 5; sfx("ok"); Prog.ev("coffee");
+    floatText(p.x, p.y - 210, add >= 1 ? `+${Math.round(add)} ⚡` : "☕ mmm", "#ffe08a"); checkTired();
+  } else if (b.kind === "water") {
+    G.today.cups[b.i] = Math.max(0, G.today.cups[b.i] - 1); G.water = 100; G.thirstShown = false; sfx("ok");
+    floatText(p.x, p.y - 210, "💧 Full!", "#9fdcff"); Prog.ev("water");
+  } else if (b.kind === "wc") {
+    sfx("done"); p.dir = 0; floatText(p.x, p.y - 210, "✨", "#fff8ef"); Prog.ev("wc");
+  }
+  saveProgress();
+}
+function busyBar(x, y, k, icon) {
+  const { s, ox, oy } = view, w = 120;
+  ctx.fillStyle = "#2b2230"; ctx.beginPath(); ctx.roundRect(ox + (x - w / 2 - 5) * s, oy + (y - 5) * s, (w + 10) * s, 24 * s, 9 * s); ctx.fill();
+  ctx.fillStyle = "#e9dccb"; ctx.fillRect(ox + (x - w / 2) * s, oy + y * s, w * s, 14 * s);
+  ctx.fillStyle = "#7cc6a6"; ctx.fillRect(ox + (x - w / 2) * s, oy + y * s, w * Math.min(1, k) * s, 14 * s);
+  ctx.fillStyle = "#000"; ctx.font = `${30 * s}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(icon, ox + (x + w / 2 + 26) * s, oy + (y + 7) * s);
+}
+function drawBusy(t) {
+  const b = G.busy, p = G.player, { s, ox, oy } = view, k = b.t / b.dur;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (b.kind === "coffee") {
+    const CM = G.world.coffeeMachine, brewing = b.t < 1.3;
+    for (let i = 0; i < 4; i++) {                    // steam from the machine / the cup
+      const ph = (t * 0.9 + i / 4) % 1, sx = brewing ? CM.x + 34 : p.x + 26, sy = brewing ? CM.y + 4 : p.y - 112;
+      ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - ph)})`; ctx.beginPath();
+      ctx.arc(ox + (sx + Math.sin(ph * 7 + i) * 6) * s, oy + (sy - ph * 46) * s, (3 + ph * 7) * s, 0, 7); ctx.fill();
+    }
+    if (!brewing) {
+      const sip = Math.sin((b.t - 1.3) * 5) > 0.3;
+      ctx.fillStyle = "#000"; ctx.font = `${34 * s}px sans-serif`; ctx.fillText("☕", ox + (p.x + 26) * s, oy + (p.y - (sip ? 110 : 92)) * s);
+    }
+    busyBar(p.x - 18, p.y - 232, k, "☕");
+  } else if (b.kind === "water") {
+    const W = WATER[b.i], sip = b.t > 0.6 && Math.sin(b.t * 6) > 0;
+    const cx = p.x + (W.face === 2 ? 26 : -26), cy = p.y - (sip ? 112 : 94);
+    ctx.fillStyle = "#2b2230"; ctx.fillRect(ox + (cx - 9) * s, oy + (cy - 12) * s, 18 * s, 24 * s);
+    ctx.fillStyle = "#dff3ff"; ctx.fillRect(ox + (cx - 7) * s, oy + (cy - 10) * s, 14 * s, 20 * s);
+    ctx.fillStyle = "#5fb4f0"; const lvl = 1 - Math.min(1, b.t / b.dur); ctx.fillRect(ox + (cx - 7) * s, oy + (cy + 10 - 18 * lvl) * s, 14 * s, 18 * lvl * s);
+    for (let i = 0; i < 3; i++) {                    // bubbles in the jug
+      const ph = (t * 1.4 + i / 3) % 1;
+      ctx.fillStyle = `rgba(220,245,255,${0.9 * (1 - ph)})`; ctx.beginPath(); ctx.arc(ox + (W.gx + (i - 1) * 10) * s, oy + (W.gy + 60 - ph * 50) * s, 4 * s, 0, 7); ctx.fill();
+    }
+    busyBar(p.x - 18, p.y - 232, k, "💧");
+  } else if (b.kind === "wc") {
+    const r = WC[b.i], seat = WC_SEAT[b.i];
+    ctx.save();                                      // you, blurry behind frosted glass
+    ctx.beginPath(); ctx.rect(ox + r.x0 * s, oy + (r.y0 - 4) * s, (r.x1 - r.x0) * s, (r.y1 - r.y0 + 6) * s); ctx.clip();
+    ctx.filter = `blur(${Math.max(2, 5 * s)}px)`;
+    drawSprite(G.img[G.save.char], 0, 0, seat.x + Math.sin(t * 2) * 3, seat.y);
+    ctx.filter = "none";
+    ctx.fillStyle = "rgba(236,240,248,.55)"; ctx.fillRect(ox + r.x0 * s, oy + (r.y0 - 4) * s, (r.x1 - r.x0) * s, (r.y1 - r.y0 + 6) * s);
+    ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 6 * s;
+    for (let x = r.x0 - 60; x < r.x1; x += 70) { ctx.beginPath(); ctx.moveTo(ox + x * s, oy + (r.y1 + 2) * s); ctx.lineTo(ox + (x + 60) * s, oy + (r.y0 - 4) * s); ctx.stroke(); }
+    ctx.restore();
+    ctx.font = `${26 * s}px sans-serif`; ctx.fillStyle = "#000";
+    for (let i = 0; i < 2; i++) {                    // a little hum
+      const ph = (t * 0.7 + i / 2) % 1;
+      ctx.globalAlpha = 1 - ph; ctx.fillText("🎵", ox + (seat.x + 46 + i * 20) * s, oy + (r.y0 + 34 - ph * 26) * s); ctx.globalAlpha = 1;
+    }
+    nameTag(WC_DOOR[b.i].x, WC_DOOR[b.i].y - 140, "Occupied", "red");
+    busyBar(WC_DOOR[b.i].x, WC_DOOR[b.i].y - 100, k, "🚽");
+  }
+}
+
 // ================================================================== sitting (desk / couch)
 async function sitDown(where) {
-  await fade(380);
   G.sitting = { where, recharge: where === "couch" };
   G.guide = null; sfx("ok");
-  if (G.sitting.recharge) toast(G.energy < 100 ? "🛋️ Recharging… watch your energy fill up" : "🛋️ Chilling with the team");
+  if (G.sitting.recharge) say(G.energy < 100 ? "🛋️ Recharging…" : "🛋️ Chilling with the team");
 }
 function standUp() {
   if (!G.sitting) return;
-  const where = G.sitting.where; G.sitting = null;
-  const sp = where === "couch" ? COUCH : { x: G.world.npcs[G.save.char].talk[0], y: G.world.npcs[G.save.char].talk[1] };
+  const where = G.sitting.where, stool = G.sitting.stool; G.sitting = null;
+  const sp = where === "couch" ? COUCH : where === "stool" ? Shop.standSpot(stool) : { x: G.world.npcs[G.save.char].talk[0], y: G.world.npcs[G.save.char].talk[1] };
   const p = nearestFree(sp.x, sp.y); G.player.x = p.x; G.player.y = p.y; sfx("pop");
 }
 
@@ -691,7 +980,8 @@ function updateTeam(dt) {
       if (away >= 2 || (busy && Math.random() < 0.6)) { n.next = G.time + rand(30, 90); continue; }
       const taken = Object.values(G.npc).filter((o) => o.state !== "sit").map((o) => o.spot);
       const wc = name === "Medina" ? "f" : "m";
-      n.spot = pick(spots.filter((sp) => !taken.includes(sp) && (!sp.wc || sp.wc === wc)));
+      const mine = G.busy && G.busy.kind === "wc" ? WC[G.busy.i].who : null;
+      n.spot = pick(spots.filter((sp) => !taken.includes(sp) && (!sp.wc || (sp.wc === wc && sp.wc !== mine))));
       n.x = talk[0]; n.y = talk[1]; n.path = findPath(n, n.spot); n.state = "walk"; n.dist = 0;
       continue;
     }
@@ -775,43 +1065,63 @@ function renderCurseBadge() {
 }
 
 // ================================================================== pause menu (Esc)
-function pauseMenu() {
-  const sv = G.save;
-  const show = (confirmNew) => {
-    const card = showModal(confirmNew
-      ? `<div class="pause"><h2>Start a new game?</h2><p>This wipes your money, days and progress.</p>
-          <div class="actions" style="justify-content:center"><button class="btn secondary" data-v="back">Never mind</button><button class="btn" data-v="new">Start over</button></div></div>`
-      : `<div class="pause"><h2>Paused</h2>
-          <div class="pause-btns"><button class="btn green" data-v="resume">▶ Resume</button>
-          <button class="btn secondary" data-v="restart">🔁 Restart day ${sv.day}</button>
-          <button class="btn secondary" data-v="confirm">✨ New game</button>
-          <button class="btn secondary" data-v="menu">🏠 Main menu</button></div></div>`);
-    card.querySelectorAll("[data-v]").forEach((b) => b.onclick = async () => {
+function pauseMenu(away) {
+  const sv = G.save, t = G.today || {};
+  const restart = async () => {
+    await fade(800);
+    if (typeof sv.dayStartMoney === "number") sv.money = sv.dayStartMoney;
+    if (typeof sv.dayStartClients === "number") sv.clientsTotal = sv.dayStartClients;
+    sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
+    startDay(); toast(`🔁 Day ${sv.day} starts over…`);
+  };
+  const fresh = async () => {
+    await fade(800);
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+    G.clients = []; G.projects = []; G.sitting = null; $("#hud").hidden = true;
+    selectScreen();
+  };
+  const show = (view) => {
+    if (view) {                                             // "are you sure?" for the two things that lose progress
+      const isNew = view === "new";
+      const card = UI.win({ icon: isNew ? "🗑️" : "🔁", title: isNew ? "Start a new game?" : `Restart day ${sv.day}?`, wallet: false, wide: false, theme: "t-pause", closable: false,
+        body: `<p class="pz-warn">${isNew ? "This wipes your money, levels, perks and upgrades. There's no undo." : "Today starts again from the morning. You keep everything from before today."}</p>
+          <div class="pz-confirm"><button class="btn secondary" data-v="back">Never mind</button><button class="btn ${isNew ? "danger" : ""}" data-v="go">${isNew ? "Wipe and start over" : "Restart the day"}</button></div>` });
+      card.querySelector('[data-v="back"]').onclick = () => { sfx("pop"); show(null); };
+      card.querySelector('[data-v="go"]').onclick = () => { sfx("pop"); UI.close(); (isNew ? fresh : restart)(); };
+      return;
+    }
+    const qs = t.quests || [], need = Prog.need(sv.level);
+    const tile = (ic, big, small) => `<div class="pz-tile"><span>${ic}</span><b>${big}</b><small>${small}</small></div>`;
+    const card = UI.win({ icon: away ? "😴" : "⏸️", title: away ? "Paused while you were away" : "Paused", sub: "Take your time. Nothing drains while this is open.", wallet: false, wide: false, theme: "t-pause",
+      body: `<div class="pz-me"><div class="me-ring big" style="--p:${Math.min(100, sv.xp / need * 100)}%"><img src="${portraitURL(sv.char)}" alt=""><b>${sv.level}</b></div>
+          <div><b>${sv.char} · ${rankOf(sv.level)}</b><small>Day ${sv.day} · ${fmtTime(Math.min(G.clock, DAY_END))} · ${money(sv.money)}</small><small>${sv.xp}/${need} XP to Level ${sv.level + 1}</small></div></div>
+        <div class="pz-tiles">${tile("👥", `${t.clients || 0}/${dayGoal(sv.day)}`, "clients")}${tile("📋", `${qs.filter((q) => q.done).length}/${qs.length}`, "quests")}${tile("💰", money(t.earned || 0), "earned")}${tile("⭐", t.tasks || 0, "tasks")}</div>
+        <button class="btn green big pz-resume" data-v="resume">▶ Resume</button>
+        <div class="pz-grid">
+          <button data-v="road"><span>🗺️</span>Agency Road</button><button data-v="agency"><span>🏢</span>Agency</button>
+          <button data-v="how"><span>❓</span>How to play</button><button data-v="sound"><span>${UI.muted ? "🔇" : "🔊"}</span>Sound: ${UI.muted ? "off" : "on"}</button>
+          <button data-v="restart"><span>🔁</span>Restart day</button><button data-v="menu"><span>🏠</span>Main menu</button>
+        </div>
+        <div class="pz-how" hidden>${HOWTO_HTML}</div>
+        <button class="pz-new" data-v="new">🗑️ Start a new game</button>` });
+    card.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
       const v = b.dataset.v; sfx("pop");
-      if (v === "confirm") return show(true);
-      if (v === "back") return show(false);
-      closeModal();
-      if (v === "restart") {
-        await fade(800);
-        if (typeof sv.dayStartMoney === "number") sv.money = sv.dayStartMoney;
-        if (typeof sv.dayStartClients === "number") sv.clientsTotal = sv.dayStartClients;
-        sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
-        startDay(); toast(`🔁 Day ${sv.day} starts over…`);
-      } else if (v === "new") {
-        await fade(800);
-        try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
-        G.clients = []; G.projects = []; G.sitting = null; $("#hud").hidden = true;
-        selectScreen();
-      } else if (v === "menu") { saveProgress(); G.clients = []; G.projects = []; titleScreen(); }
+      if (v === "how") { const h = card.querySelector(".pz-how"); h.hidden = !h.hidden; return; }
+      if (v === "sound") { UI.toggleSound(); return show(null); }
+      if (v === "restart" || v === "new") return show(v);
+      UI.close();
+      if (v === "road") Prog.openRoad();
+      else if (v === "agency") Agency.open();
+      else if (v === "menu") { saveProgress(); G.clients = []; G.projects = []; titleScreen(); }
     });
   };
-  show(false);
+  show(null);
 }
 
 // ================================================================== ping pong
 async function pingPong() {
-  if (G.projects.length) return toast("🏓 Clients first! You can play while you're waiting for the next one.");
-  if (G.energy < 15) return toast("🏓 Too tired for ping pong — rest on the couch first.");
+  if (G.projects.length) return say("🏓 Clients first! Later.");
+  if (G.energy < 15) return say("🏓 Too tired for ping pong…");
   const me = G.save.char, others = TEAM_ORDER.filter((n) => n !== me);
   const who = await new Promise((resolve) => {
     const card = showModal(`<div class="pick"><h3>🏓 Who do you want to play?</h3><div class="pick-row">${others.map((n) =>
@@ -822,53 +1132,59 @@ async function pingPong() {
   if (!who) return;
   const won = await MG.pong(who);
   G.energy = Math.max(0, G.energy - 10); G.clock += 20;
-  toast(won ? `🏓 You beat ${who}! Good game.` : `🏓 ${who} won this time. Rematch later?`);
+  toast(won ? `🏓 You beat ${who}! Good game.` : `🏓 ${who} won this time. Rematch later?`); Prog.ev("pong"); Prog.addXP(won ? 25 : 10);
   checkTired();
 }
 
 // ================================================================== energy
 let lowWarned = false;
-const ENERGY_EMPTY = 3;            // the bar looks empty from here, so treat it as 0
+const ENERGY_EMPTY = 10;           // "out of energy": the popup, the zzz and the couch arrow all start here
 const RELAX = {
-  couch: () => ({ x: COUCH.x, y: COUCH.y, label: "Couch" }),
+  couch: () => ({ x: COUCH.x, y: COUCH.y, ax: (COUCH_BOX[0] + COUCH_BOX[2]) / 2, ay: COUCH_BOX[1] - 38, label: "Couch" }),
   desk: () => ({ x: G.world.npcs[G.save.char].talk[0], y: G.world.npcs[G.save.char].talk[1], label: "Your desk" }),
   coffee: () => ({ x: COFFEE.x, y: COFFEE.y, label: "Coffee" }),
 };
 function checkTired() {
   if (G.energy >= 25) { lowWarned = false; G.tiredShown = false; return; }
-  if (G.energy <= ENERGY_EMPTY && !G.tiredShown) {
+  if (G.energy <= ENERGY_EMPTY && !G.tiredShown) showTired();
+  else if (G.energy > ENERGY_EMPTY && !lowWarned) { lowWarned = true; say("😮‍💨 Getting tired…"); }
+}
+function showTired() {
+  if (G.modal || G.state !== "play") return;          // try again once the other window closes
+  {
     G.tiredShown = true; sfx("bad");
     const friends = ["Gimi", "Edin"].filter((n) => n !== G.save.char).join(" & ");
     const card = showModal(`<div class="payday tired"><div class="pic"></div><h3>Out of energy 😮‍💨</h3>
-      <p class="quote2">Time for a break.</p>
-      <div class="rest-row"><button class="rest wide" data-v="couch"><span>🛋️</span>Chill with ${friends}</button></div></div>`);
+      <p class="quote2">Rest on the couch with ${friends} to recharge.</p>
+      <div class="rest-row"><button class="rest wide" data-v="couch"><span>🛋️</span>Show me the couch</button></div></div>`);
     card.querySelector(".pic").appendChild(portraitCanvas(G.img[G.save.char], 110));
     card.querySelectorAll(".rest").forEach((b) => b.onclick = () => {
       sfx("pop"); closeModal();
-      G.guide = RELAX[b.dataset.v](); toast(`Follow the arrow to the ${G.guide.label.toLowerCase()}`);
+      G.guide = RELAX[b.dataset.v]();
     });
-  } else if (G.energy > ENERGY_EMPTY && !lowWarned) { lowWarned = true; toast("😮‍💨 Getting tired…"); }
+  }
 }
 
 // ================================================================== HUD
 function patienceLeft(c) {        // real seconds until the client's coffee runs out
   if (curseOn("patience")) return 5999;
-  return c.coffee / (MIN_PER_SEC * 0.5 * PERSONALITIES[c.proj.persona].drain * (curseOn("golden") ? 2 : 1));
+  return c.coffee / (MIN_PER_SEC * 0.5 * PERSONALITIES[c.proj.persona].drain * Prog.drainMult(c) * (curseOn("golden") ? 2 : 1));
 }
 function renderProjects() {
   const me = G.save ? G.save.char : "";
   const el = $("#projects");
   if (!G.projects.length) {
-    if (G.state !== "play") { el.innerHTML = ""; return; }
+    if (G.state !== "play") { el.innerHTML = ""; el.dataset.h = ""; return; }
     const ghost = clientPortraitURL(G.ghostIdx ?? (G.ghostIdx = Math.floor(Math.random() * G.img.clients.length)));
     const html = `<div class="pcard waiting"><img class="ghost" src="${ghost}"><div class="pc-body">
       <div class="pc-top"><span class="pc-name">No client yet</span><span class="cd new">…</span></div>
       <div class="pc-what">Waiting for a client to walk in</div></div></div>`;
     if (el.innerHTML !== html) el.innerHTML = html;
+    el.dataset.h = "";
     return;
   }
   G.ghostIdx = null;
-  el.innerHTML = G.projects.map((p) => {
+  const html = G.projects.map((p) => {
     const c = p.client;
     let what, timer;
     if (p.stage < 0) what = `Say hi in the kitchen`;
@@ -881,15 +1197,20 @@ function renderProjects() {
       const left = patienceLeft(c), m = Math.floor(left / 60), sec = Math.floor(left % 60);
       timer = curseOn("patience") ? `<span class="cd frozen">⏳</span>` : left <= 0 ? `<span class="cd grumpy">😤</span>` : `<span class="cd ${left < 30 ? "low" : ""}">${m}:${String(sec).padStart(2, "0")}</span>`;
     } else timer = `<span class="cd new">new</span>`;
-    return `<div class="pcard"><img src="${clientPortraitURL(c.idx)}"><div class="pc-body">
-      <div class="pc-top"><span class="pc-name">${c.name}</span>${timer}</div>
-      <div class="pc-what">${what}</div></div></div>`;
+    return `<div class="pcard ${c.diamond ? "diamond" : c.boss ? "boss" : c.vip ? "vip" : ""}"><img src="${clientPortraitURL(c.idx)}"><div class="pc-body">
+      <div class="pc-top"><span class="pc-name">${Prog.tag(c)}${c.name}</span>${timer}</div>
+      <div class="pc-what">${what}</div>
+      <div class="pc-meta"><span class="pc-steps">${p.stages.map((sg, i) => `<i class="${p.ready || i < p.stage ? "done" : i === p.stage ? "now" : ""}" title="${GAMES[sg[0].game].task}">${GAMES[sg[0].game].icon}</i>`).join("")}</span>
+        <span class="pc-pay">💰 ~${money(projectValue(c))}</span></div></div></div>`;
   }).join("");
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
 function updateHUD() {
   $("#hud-day").textContent = `Day ${G.save.day}`;
+  const tm = $("#hud-time"); tm.textContent = fmtTime(Math.min(G.clock, DAY_END)); tm.classList.toggle("late", G.clock >= LAST_CLIENT);
   $("#hud-goal").textContent = `${G.today.clients}/${dayGoal(G.save.day)} clients`;
   $("#hud-money").textContent = money(G.save.money);
+  Prog.renderHUD();
   const e = $("#hud-energy"); e.style.width = G.energy + "%"; e.classList.toggle("low", G.energy < 25);
   const wv = $("#hud-water"); wv.style.width = G.water + "%"; wv.classList.toggle("low", G.water < 20);
   const hv = $("#hud-hunger"); hv.style.width = G.hunger + "%"; hv.classList.toggle("low", G.hunger < 25);
@@ -905,12 +1226,12 @@ function update(dt) {
     const p = G.player, k = G.keys;
     let vx = (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0);
     let vy = (k.ArrowDown || k.s ? 1 : 0) - (k.ArrowUp || k.w ? 1 : 0);
-    if (G.eating) { vx = 0; vy = 0; }
+    if (G.eating || G.busy) { vx = 0; vy = 0; }
     if (G.sitting && (vx || vy)) { standUp(); vx = 0; vy = 0; }
     p.moving = !!(vx || vy);
     if (p.moving) {
       const len = Math.hypot(vx, vy); vx /= len; vy /= len;
-      const sp = 300 * (G.energy <= 0.5 ? 0.6 : G.energy < 25 ? 0.85 : 1) * (curseOn("swift") ? 1.6 : 1) * Shop.speedMult() * dt;
+      const sp = 300 * (G.energy <= 0.5 ? 0.6 : G.energy < 25 ? 0.85 : 1) * (curseOn("swift") ? 1.6 : 1) * Shop.speedMult() * Prog.speed() * dt;
       let movedX = false, movedY = false;
       if (vx && playerFree(p.x + vx * sp, p.y)) { p.x += vx * sp; movedX = true; }
       if (vy && playerFree(p.x, p.y + vy * sp)) { p.y += vy * sp; movedY = true; }
@@ -927,19 +1248,25 @@ function update(dt) {
       p.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
     }
     G.time += dt;
+    if (G.busy) updateBusy(dt);
+    Prog.update(dt);
+    Agency.update(dt);
+    if (!G.modal) Jobs.update();
+    if (G.tourAt && G.time >= G.tourAt && !G.save.shopTour && !G.busy && !G.eating) { G.tourAt = 0; Shop.tour(); }
+    if (G.energy <= ENERGY_EMPTY && !G.sitting && !G.busy && !G.guide && Math.hypot(p.x - COUCH.x, p.y - COUCH.y) > 170) G.guide = RELAX.couch();
     if (G.sitting && G.sitting.recharge) {          // recharging: ~12 s to full, time flies
-      G.energy = Math.min(curseOn("hustle") ? 50 : 100, G.energy + dt * 8.5); G.clock += dt * MIN_PER_SEC * 4;
+      G.energy = Math.min(curseOn("hustle") ? 50 : 100, G.energy + dt * 8.5 * Prog.napMult()); G.clock += dt * MIN_PER_SEC * 4;
       if (curseOn("hustle") && G.energy >= 50) G.energy = 100;      // so the "fully recharged" check below fires; capped again right after
-      if (G.energy >= 100) { G.sitting.recharge = false; if (G.tiredShown || G.energy - dt * 8.5 < 100) { sfx("done"); toast("⚡ Fully recharged!"); } checkTired(); saveProgress(); }
+      if (G.energy >= 100) { G.sitting.recharge = false; if (G.tiredShown || G.energy - dt * 8.5 < 100) { sfx("done"); say("⚡ Fully recharged!"); } checkTired(); saveProgress(); }
     } else {
       G.clock += dt * MIN_PER_SEC;
-      if (!G.sitting && !curseOn("tireless")) G.energy = Math.max(0, G.energy - dt * MIN_PER_SEC * ((G.water <= 0 ? 24 : 12) / 60) * (curseOn("swift") ? 1.6 : 1) * Shop.energyMult());
+      if (!G.sitting && !curseOn("tireless")) G.energy = Math.max(0, G.energy - dt * MIN_PER_SEC * ((G.water <= 0 ? 24 : 12) / 60) * (curseOn("swift") ? 1.6 : 1) * Shop.energyMult() * Prog.energyDrain());
     }
     const maxClients = G.save.day === 1 ? 1 : 2;            // day 1: one at a time; a new one only after you deliver
-    if (G.clock >= G.nextSpawn && G.projects.length < maxClients && G.today.clients + G.projects.length < dayGoal(G.save.day)) spawnClient();
-    G.water = Math.max(0, G.water - dt * MIN_PER_SEC * (24 / 60) * (curseOn("tireless") ? 3 : curseOn("swift") ? 1.6 : 1));
+    if (G.clock >= G.nextSpawn && G.clock < LAST_CLIENT && G.projects.length < maxClients && G.today.clients + G.projects.length < dayGoal(G.save.day)) spawnClient();
+    G.water = Math.max(0, G.water - dt * MIN_PER_SEC * (24 / 60) * (curseOn("tireless") ? 3 : curseOn("swift") ? 1.6 : 1) * Shop.waterMult() * Prog.waterDrain());
     if (curseOn("hustle") && G.energy > 50) G.energy = 50;
-    if (G.water <= 0 && !G.thirstShown) { G.thirstShown = true; sfx("bad"); toast("💧 You're thirsty! Your energy drains faster — grab some water."); }
+    if (G.water <= 0 && !G.thirstShown) { G.thirstShown = true; sfx("bad"); say("💧 So thirsty… need water"); }
     if (G.energy <= ENERGY_EMPTY && !G.tiredShown) checkTired();
     if (G.guide && Math.hypot(G.player.x - G.guide.x, G.player.y - G.guide.y) < 120) G.guide = null;
     const inCurse = G.player.x > CURSE.x0 && G.player.x < CURSE.x1 && G.player.y > 1430 && !G.sitting;
@@ -950,11 +1277,11 @@ function update(dt) {
   updateClients(dt, running);
   if (G.state === "play") Shop.update(dt, running);
   updateDoors(dt);
-  const it = running && !G.eating ? nearestInteractable() : null;
+  const it = running && !G.eating && !G.busy ? nearestInteractable() : null;
   if (it !== G.prompt) {
     G.prompt = it;
     const el = $("#prompt");
-    if (it) { el.hidden = false; el.innerHTML = `<b>E</b>${it.label}`; } else el.hidden = true;
+    if (it) { el.hidden = false; el.innerHTML = `<b>E</b><span>${it.label}</span>`; } else el.hidden = true;
   }
   G.hudTimer -= dt;
   if (G.hudTimer <= 0) { G.hudTimer = 0.25; updateHUD(); }
@@ -968,7 +1295,7 @@ function updateDoors(dt) {
     const xs = d.panels.flatMap((p) => [p[0], p[2]]), ys = d.panels.flatMap((p) => [p[1], p[3]]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const reach = d.kind === "up" ? 95 : 120;
-    const lockedForMe = (d.id === "wc1" && myWC() !== "f") || (d.id === "wc2" && myWC() !== "m");
+    const lockedForMe = d.id === "wc1" || d.id === "wc2";
     const near = people.some((p) => p && !(p === G.player && lockedForMe) && Math.hypot(p.x - cx, (p.y - 30) - cy) < reach);
     const was = d.open;
     d.open = clamp(d.open + (near ? 4 : -3) * dt, 0, 1);
@@ -1023,6 +1350,11 @@ function marker(x, y, kind, t) {
   ctx.strokeStyle = "#3a2e3f"; ctx.lineWidth = 4 * s;
   ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(X - 7 * s, Y + R - 2 * s); ctx.lineTo(X, Y + R + 11 * s); ctx.lineTo(X + 7 * s, Y + R - 2 * s); ctx.fill(); ctx.stroke();
+  if (kind === "arrow") {                        // a real arrow, not a glyph (the pixel font turns ⬇ into a "!")
+    ctx.fillStyle = "#3a2e3f"; ctx.beginPath();
+    [[-5, -12], [5, -12], [5, 0], [11, 0], [0, 12], [-11, 0], [-5, 0]].forEach(([dx, dy], i) => i ? ctx.lineTo(X + dx * s, Y + dy * s) : ctx.moveTo(X + dx * s, Y + dy * s));
+    ctx.closePath(); ctx.fill(); return;
+  }
   ctx.fillStyle = "#3a2e3f"; ctx.font = `bold ${26 * s}px 'ClearDigits', 'Pixelify Sans', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const glyph = { task: "!", lock: "🔒", greet: "👋", deliver: "📦", coffee: "☕", arrow: "⬇", mad: "😠", food: "🛵", cigs: "🚬", eat: "🍽️" }[kind];
   if (kind === "lock" || kind === "greet" || kind === "deliver" || kind === "coffee" || kind === "mad" || kind === "food" || kind === "cigs" || kind === "eat") ctx.font = `${22 * s}px sans-serif`;
@@ -1032,9 +1364,9 @@ function nameTag(x, y, text, hi) {
   const { s, ox, oy } = view;
   ctx.font = `600 ${20 * s}px 'ClearDigits', 'Pixelify Sans', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const w = ctx.measureText(text).width + 16 * s, X = ox + x * s, Y = oy + y * s;
-  ctx.fillStyle = hi === "blue" ? "#2f9be0" : hi ? "#ffcf4a" : "rgba(43,34,48,.85)";
+  ctx.fillStyle = hi === "blue" ? "#2f9be0" : hi === "red" ? "#d8443a" : hi === "vip" ? "#6c3fd1" : hi ? "#ffcf4a" : "rgba(43,34,48,.85)";
   ctx.beginPath(); ctx.roundRect(X - w / 2, Y - 13 * s, w, 26 * s, 8 * s); ctx.fill();
-  ctx.fillStyle = hi === "blue" ? "#ffffff" : hi ? "#2b2230" : "#fff8ef"; ctx.fillText(text, X, Y + 1 * s);
+  ctx.fillStyle = hi === "blue" || hi === "red" ? "#ffffff" : hi === "vip" ? "#ffe08a" : hi ? "#2b2230" : "#fff8ef"; ctx.fillText(text, X, Y + 1 * s);
 }
 function coffeeBar(x, y, v) {
   const { s, ox, oy } = view, w = 70 * s, h = 10 * s, X = ox + x * s - w / 2, Y = oy + y * s;
@@ -1053,8 +1385,8 @@ function render(t) {
   if (G.state === "loading" || !G.save) return;
 
   const me = G.save.char, tasks = activeTasks(), list = [];
-  if (G.state === "play" && G.world.curse) drawCurseGlow(t);
-  if (G.state === "play") { Shop.drawFlat(); Shop.addDraw(list, t); }
+  if (G.state === "play" && G.world.curse) { drawCurseGlow(t); drawCurseArrow(t); }
+  if (G.state === "play") { Shop.drawFlat(); Luxe.drawGlows(t); Shop.addDraw(list, t); }
   TEAM_ORDER.forEach((n, i) => {
     if (G.state === "play" && n === me) return;
     const w = G.world.npcs[n], st = G.npc[n];
@@ -1065,7 +1397,7 @@ function render(t) {
         drawSprite(G.img[n], st.moving ? [1, 0, 2, 0][Math.floor(st.dist / 30) % 4] : 0, st.dir, st.x, st.y);
       }, over: () => {
         const top = st.y - 61 * S;
-        if (tasks.some((x) => x.t.who === n)) { marker(st.x, top - 6, "task", t); nameTag(st.x, st.y + 24, n, true); }
+        if (tasks.some((x) => x.t.who === n)) { outlineWalker(G.img[n], st.moving ? [1, 0, 2, 0][Math.floor(st.dist / 30) % 4] : 0, st.dir, st.x, st.y, t); marker(st.x, top - 6, "task", t); nameTag(st.x, st.y + 24, n, true); }
         else if (Shop.npcMark(n)) { marker(st.x, top - 6, "cigs", t); nameTag(st.x, st.y + 24, n, true); }
         else if (Math.hypot(G.player.x - st.x, G.player.y - st.y) < 220) nameTag(st.x, st.y + 24, n, false);
       } });
@@ -1079,8 +1411,15 @@ function render(t) {
     }, over: () => {
       const hx = w.sitX + 72, hy = w.sitY - 4;
       if (G.state !== "play") return;
-      if (tasks.some((x) => x.t.who === n)) { marker(hx, hy - 20, "task", t); nameTag(hx, w.sitY + 200, n, true); }
+      if (Shop.smoking(n)) Shop.drawDeskSmoke(w, t, i);
+      if (tasks.some((x) => x.t.who === n)) {
+        outlineAtDesk(n, w, Math.floor(t * 3.1 + i * 0.5) % 2, t);
+        const ap = Agency.autoProgress(n);
+        if (ap != null) busyBar(hx - 18, hy - 60, ap, "⚙️"); else marker(hx, hy - 20, "task", t);
+        nameTag(hx, w.sitY + 200, n, true);
+      }
       else if (Shop.npcMark(n)) { marker(hx, hy - 20, "cigs", t); nameTag(hx, w.sitY + 200, n, true); }
+      else if (Shop.smoking(n)) nameTag(hx, w.sitY + 200, `${n} 🚬`, false);
       else if (Math.hypot(G.player.x - w.talk[0], G.player.y - w.talk[1]) < 200) nameTag(hx, w.sitY + 200, n, false);
     } });
   });
@@ -1098,12 +1437,24 @@ function render(t) {
     }, over: () => {
       if (c.mad) { marker(c.x, c.y - 61 * S - 6, "mad", t); return; }
       if (c.state !== "waiting" && c.state !== "seated") return;
-      const p = c.proj, top = c.state === "seated" ? 412 - 49 * S : c.y - 61 * S;
+      const p = c.proj, seated = c.state === "seated", top = seated ? 412 - 49 * S : c.y - 61 * S, needsYou = p.stage < 0 || p.ready;
+      if (needsYou && seated) {                     // sitting behind the table: outline what shows above it
+        const T = G.world.table, im = G.img.clients[c.idx], x = c.x - 24 * S;
+        drawRing(ringFor(`cs|${c.idx}|${Math.round(c.x)}`, x, top, FW * S, T.y + 40 - top, [frameAt(im, 0, 0, x, top)],
+          [{ img: G.img.table, sx: 0, sy: 0, sw: G.img.table.width, sh: G.img.table.height, x: T.x, y: T.y, w: G.img.table.width, h: G.img.table.height }]), t);
+      } else if (needsYou) outlineWalker(G.img.clients[c.idx], c.moving ? [1, 0, 2, 0][Math.floor(c.dist / 28) % 4] : 0, c.dir, c.x, c.y, t);
       if (p.stage < 0) marker(c.x, top - 6, "greet", t);
       else if (p.ready) marker(c.x, top - 6, "deliver", t);
       else coffeeBar(c.x, top + 2, c.coffee);
-      nameTag(c.x, c.state === "seated" ? top + 8 : c.y + 24, c.name, p.stage < 0 || p.ready);
+      nameTag(c.x, seated ? (needsYou ? top - 58 : top - 30) : c.y + 24, Prog.tag(c) + c.name, needsYou ? true : (c.vip || c.boss || c.diamond) ? "vip" : false);
+      if (c.vip || c.boss || c.diamond) for (let k = 0; k < 3; k++) {          // a little sparkle around the big spenders
+        const ph = (t * 0.7 + k / 3) % 1, a = k * 2.1 + t * 0.6;
+        ctx.globalAlpha = Math.sin(ph * Math.PI); ctx.fillStyle = "#000"; ctx.font = `${20 * view.s}px sans-serif`; ctx.textAlign = "center";
+        ctx.fillText(c.diamond ? "💎" : "✨", view.ox + (c.x + Math.cos(a) * 60) * view.s, view.oy + (top + 70 + Math.sin(a) * 50 - ph * 20) * view.s);
+        ctx.globalAlpha = 1;
+      }      // seated: the name sits above, never over the bar
     } });
+    Agency.drawManager(list, t);
     const CM = G.world.coffeeMachine;
     list.push({ y: CM.y + 54, draw: () => ctx.drawImage(G.img.coffee, ox + CM.x * s, oy + CM.y * s, G.img.coffee.width * s, G.img.coffee.height * s) });
     const p = G.player, WB = G.world.whiteboard;
@@ -1121,18 +1472,60 @@ function render(t) {
         if (w.chair) { const ci = G.img[me + "_chair"]; ctx.drawImage(ci, ox + w.chair.x * s, oy + w.chair.y * s, ci.width * s, ci.height * s); }
         return;
       }
+      if (G.busy && G.busy.kind === "wc") return;          // inside the bathroom (drawn behind the frosted glass)
+      const beat = G.energy <= ENERGY_EMPTY, droop = beat ? 4 + Math.sin(t * 1.6) * 2 : 0;
       drawShadow(p.x, p.y);
-      drawSprite(G.img[me], p.moving ? [1, 0, 2, 0][Math.floor(p.dist / 30) % 4] : 0, p.dir, p.x, p.y);
+      drawSprite(G.img[me], p.moving ? [1, 0, 2, 0][Math.floor(p.dist / (beat ? 44 : 30)) % 4] : 0, p.dir, p.x, p.y + droop);
     }, over: () => {
-      if (tasks.some((x) => x.t.who === me)) { const w = G.world.npcs[me]; marker(w.sitX + 72, w.sitY - 24, "task", t); nameTag(w.sitX + 72, w.sitY + 200, "Your desk", true); }
+      if (tasks.some((x) => x.t.who === me)) {
+        const w = G.world.npcs[me];
+        if (!(G.sitting && G.sitting.where === "desk")) outlineChair(me, w, t);
+        const ap = Agency.autoProgress(me);
+        if (ap != null) busyBar(w.sitX + 54, w.sitY - 64, ap, "⚙️"); else marker(w.sitX + 72, w.sitY - 24, "task", t);
+        nameTag(w.sitX + 72, w.sitY + 200, "Your desk", true);
+      }
+      if (G.busy) drawBusy(t);
+      if (Shop.smoking(me)) { if (G.sitting && G.sitting.where === "desk") Shop.drawDeskSmoke(pw, t, 3); else if (!G.sitting && !G.busy && !G.eating) Shop.drawCig(p.x, p.y, p.dir, t, 3); }
+      if (!G.sitting && !G.busy && !G.eating && G.energy < 25) {          // tired: a sweat drop, then zzz when you're empty
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        if (G.energy <= ENERGY_EMPTY) {
+          for (let i = 0; i < 3; i++) {
+            const ph = (t * 0.6 + i / 3) % 1;
+            ctx.globalAlpha = Math.sin(ph * Math.PI); ctx.font = `700 ${(18 + ph * 14) * s}px 'Pixelify Sans', sans-serif`;
+            ctx.lineWidth = 5 * s; ctx.strokeStyle = "#2b2230"; ctx.fillStyle = "#cfe3ff";
+            const zx = ox + (p.x + 22 + ph * 34) * s, zy = oy + (p.y - 170 - ph * 60) * s;
+            ctx.strokeText("z", zx, zy); ctx.fillText("z", zx, zy);
+          }
+          ctx.globalAlpha = 1;
+        } else {
+          const ph = (t * 0.8) % 1;
+          ctx.globalAlpha = ph < 0.8 ? 1 : (1 - ph) * 5; ctx.font = `${22 * s}px sans-serif`; ctx.fillStyle = "#000";
+          ctx.fillText("💦", ox + (p.x + 30) * s, oy + (p.y - 165 + ph * 18) * s); ctx.globalAlpha = 1;
+        }
+      }
     } });
   }
+  if (G.state === "play" && G.energy < 25 && !G.sitting) list.push({ y: COUCH_BOX[3], draw: () => {}, over: () => {   // "rest here" glow on the couch
+    glowBox(...COUCH_BOX, t);
+  } });
+  if (G.state === "play") WATER.forEach((w, i) => {          // jug gauge when you're close (or it's empty)
+    const cups = G.today.cups ? G.today.cups[i] : CUPS_MAX, near = Math.hypot(G.player.x - w.x, G.player.y - w.y) < 260;
+    if (!near && cups > 0) return;
+    list.push({ y: 1e6, draw: () => {}, over: () => {
+      const X = w.gx, Y = w.gy - 34, seg = 12, gap = 3, W = CUPS_MAX * (seg + gap) - gap;
+      ctx.fillStyle = "#2b2230"; ctx.beginPath(); ctx.roundRect(ox + (X - W / 2 - 6) * s, oy + (Y - 6) * s, (W + 12) * s, 26 * s, 8 * s); ctx.fill();
+      for (let k = 0; k < CUPS_MAX; k++) { ctx.fillStyle = k < cups ? "#5fb4f0" : "#4a4152"; ctx.fillRect(ox + (X - W / 2 + k * (seg + gap)) * s, oy + Y * s, seg * s, 14 * s); }
+      if (!cups) { ctx.fillStyle = "#000"; ctx.font = `${24 * s}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🫙", ox + (X + W / 2 + 26) * s, oy + (Y + 7 + Math.sin(t * 5) * 3) * s); }
+    } });
+  });
   list.sort((a, b) => a.y - b.y);
   list.forEach((e) => e.draw());
   list.forEach((e) => e.over && e.over());
-  if (G.state === "play" && G.guide) marker(G.guide.x, G.guide.y - 150, "arrow", t);
+  if (G.state === "play" && G.guide) marker(G.guide.ax ?? G.guide.x, G.guide.ay ?? G.guide.y - 150, "arrow", t);
+  const rdt = Math.min(0.05, t - (G.lastT || t)); G.lastT = t;
+  if (G.state === "play") { drawFloats(rdt); drawBubble(rdt); }
   if (G.state === "play") {                       // someone's using a toilet: dim the room
-    const users = [G.player, ...Object.values(G.npc).filter((n) => n.state !== "sit")];
+    const users = Object.values(G.npc).filter((n) => n.state !== "sit");
     WC.forEach((r, i) => {
       if (!users.some((u) => inWC(u.x, u.y) === i)) return;
       ctx.fillStyle = "rgba(20,14,30,.62)"; ctx.fillRect(ox + r.x0 * s, oy + (r.y0 - 4) * s, (r.x1 - r.x0) * s, (r.y1 - r.y0 + 6) * s);
@@ -1141,6 +1534,11 @@ function render(t) {
     });
   }
 
+  if (G.state === "play" && Prog.golden()) {
+    const a = 0.28 + 0.12 * Math.sin(t * 3), g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.35, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * 0.75);
+    g.addColorStop(0, "rgba(255,200,60,0)"); g.addColorStop(1, `rgba(255,190,40,${a})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+  }
   if (G.state === "play") Shop.drawOverlay(t);
   if (G.tourMarks) drawSpotlight(t);
 }
@@ -1168,6 +1566,82 @@ function drawCurseGlow(t) {          // red light rising from the end of the hal
   const lin = ctx.createLinearGradient(0, Y, 0, Y - 50 * s);
   lin.addColorStop(0, `rgba(255,60,40,${0.08 + 0.22 * e})`); lin.addColorStop(1, "rgba(255,60,40,0)");
   ctx.fillStyle = lin; ctx.fillRect(ox + CURSE.x0 * s, Y - 50 * s, (CURSE.x1 - CURSE.x0) * s, 50 * s);
+  ctx.restore();
+}
+// ---- glowing outline that hugs a character's silhouette (built once per sprite frame, then cached)
+// parts: what to outline; cuts: things drawn in front of them (chair, table) — the ring stays open there
+const RING_PAD = 10, RING_R = 6, ringCache = new Map();
+function ringFor(key, x0, y0, w, h, parts, cuts = []) {
+  const at = (cvs) => ({ cv: cvs, x: x0 - RING_PAD, y: y0 - RING_PAD });
+  if (ringCache.has(key)) return at(ringCache.get(key));
+  const W = Math.ceil(w + 2 * RING_PAD), H = Math.ceil(h + 2 * RING_PAD);
+  const put = (g, L) => g.drawImage(L.img, L.sx, L.sy, L.sw, L.sh, L.x - x0 + RING_PAD, L.y - y0 + RING_PAD, L.w, L.h);
+  const sil = document.createElement("canvas"); sil.width = W; sil.height = H;
+  const sg = sil.getContext("2d"); sg.imageSmoothingEnabled = false;
+  parts.forEach((L) => put(sg, L));
+  sg.globalCompositeOperation = "source-in"; sg.fillStyle = "#ffcf4a"; sg.fillRect(0, 0, W, H);
+  const ring = document.createElement("canvas"); ring.width = W; ring.height = H;
+  const g = ring.getContext("2d"); g.imageSmoothingEnabled = false;
+  for (let k = 0; k < 16; k++) {                    // grow the silhouette outward…
+    const a = k / 16 * Math.PI * 2;
+    for (const r of [RING_R, RING_R - 3]) g.drawImage(sil, Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r));
+  }
+  g.globalCompositeOperation = "destination-out";   // …then cut the character (and whatever stands in front) back out
+  [...parts, ...cuts].forEach((L) => put(g, L));
+  if (ringCache.size > 200) ringCache.clear();
+  ringCache.set(key, ring);
+  return at(ring);
+}
+function drawRing(r, t) {
+  const { s, ox, oy } = view, pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 0.7 + 0.3 * pulse; ctx.shadowColor = "#ffcf4a"; ctx.shadowBlur = (8 + 10 * pulse) * s;
+  ctx.drawImage(r.cv, ox + r.x * s, oy + r.y * s, r.cv.width * s, r.cv.height * s);
+  ctx.restore();
+}
+const frameAt = (img, col, row, x, y) => ({ img, sx: col * FW, sy: row * FH, sw: FW, sh: FH, x, y, w: FW * S, h: FH * S });
+function outlineWalker(img, col, row, fx, fy, t) {          // someone standing / walking (feet at fx, fy)
+  const x = fx - 24 * S, y = fy - 61 * S;
+  drawRing(ringFor(`w|${img.src || img.id}|${col}|${row}`, x, y, FW * S, FH * S, [frameAt(img, col, row, 0, 0)].map((L) => ({ ...L, x, y }))), t);
+}
+function outlineAtDesk(name, w, f, t) {                       // a teammate in their desk chair (the chair stays in front)
+  const img = G.img[name + "_sit"], parts = [frameAt(img, f, 0, w.sitX, w.sitY)], cuts = [];
+  if (w.chair) { const ci = G.img[name + "_chair"]; cuts.push({ img: ci, sx: 0, sy: 0, sw: ci.width, sh: ci.height, x: w.chair.x, y: w.chair.y, w: ci.width, h: ci.height }); }
+  const x0 = Math.min(w.sitX, w.chair ? w.chair.x : w.sitX), y0 = w.sitY;
+  const x1 = Math.max(w.sitX + FW * S, w.chair ? w.chair.x + cuts[0].w : 0), y1 = Math.max(w.sitY + FH * S, w.chair ? w.chair.y + cuts[0].h : 0);
+  drawRing(ringFor(`d|${name}|${img.src}|${f}`, x0, y0, x1 - x0, y1 - y0, parts, cuts), t);
+}
+function outlineChair(name, w, t) {                           // your own empty desk chair, when it's your turn to work
+  if (!w.chair) return;
+  const ci = G.img[name + "_chair"];
+  drawRing(ringFor(`c|${name}`, w.chair.x, w.chair.y, ci.width, ci.height, [{ img: ci, sx: 0, sy: 0, sw: ci.width, sh: ci.height, x: w.chair.x, y: w.chair.y, w: ci.width, h: ci.height }]), t);
+}
+function glowBox(x0, y0, x1, y1, t) {          // the pulsing yellow "this one" outline (couch, tasks, clients)
+  const { s, ox, oy } = view, pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  ctx.save(); ctx.lineWidth = (5 + pulse * 4) * s; ctx.strokeStyle = `rgba(255,207,74,${0.55 + 0.45 * pulse})`; ctx.shadowColor = "#ffcf4a"; ctx.shadowBlur = 18 * s;
+  ctx.beginPath(); ctx.roundRect(ox + (x0 - 8) * s, oy + (y0 - 8) * s, (x1 - x0 + 16) * s, (y1 - y0 + 16) * s, 14 * s); ctx.stroke(); ctx.restore();
+}
+function drawCurseArrow(t) {          // a faint, flickering, dripping arrow pointing down into Nona's Curse
+  const { s, ox, oy } = view, k = curseNear();
+  const a = 0.13 + 0.04 * Math.sin(t * 1.6) + 0.34 * k;                       // barely there from far away, clearer as you walk up
+  const X = ox + CURSE.cx * s, Y = oy + (1360 + Math.sin(t * 1.3) * 5) * s, Z = 0.62;
+  const P = (x, y) => [X + x * Z * s, Y + y * Z * s];
+  const shape = [[-16, -70], [-6, -62], [0, -76], [6, -62], [16, -70], [16, -52], [26, -47], [16, -40], [16, -28], [26, -23], [16, -16], [17, -8], [46, -14],
+    [0, 48], [-46, -14], [-17, -8], [-16, -16], [-26, -23], [-16, -28], [-16, -40], [-26, -47], [-16, -52]];   // crown of spikes, thorns on the shaft, sharp head
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(0.85, a));
+  ctx.shadowColor = "rgba(255,30,20,.8)"; ctx.shadowBlur = (6 + 14 * k) * s;
+  ctx.beginPath(); shape.forEach(([x, y], i) => i ? ctx.lineTo(...P(x, y)) : ctx.moveTo(...P(x, y))); ctx.closePath();
+  const g = ctx.createLinearGradient(0, Y - 74 * s, 0, Y + 46 * s); g.addColorStop(0, "#1e0103"); g.addColorStop(1, "#8a0a0a");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.shadowBlur = 0; ctx.lineWidth = 3 * s; ctx.strokeStyle = "#ff2a1e"; ctx.stroke();
+  ctx.lineWidth = 2 * s; ctx.strokeStyle = "rgba(255,70,50,.7)"; ctx.beginPath();           // cracks of light inside
+  ctx.moveTo(...P(0, -60)); ctx.lineTo(...P(-5, -36)); ctx.lineTo(...P(4, -20)); ctx.lineTo(...P(-3, 0)); ctx.lineTo(...P(2, 24)); ctx.stroke();
+  if (k > 0.25) for (const [dx, sp] of [[-30, 0.9], [8, 1.3], [33, 0.7]]) {        // blood drips, only when you're close
+    const ph = (t * sp * 0.5 + dx * 0.01) % 1, dy = -6 + ph * 70;
+    ctx.globalAlpha = Math.max(0, Math.min(0.85, a)) * (1 - ph);
+    ctx.fillStyle = "#c4120f"; ctx.beginPath(); ctx.ellipse(...P(dx, dy), 3 * s, (4 + ph * 3) * s, 0, 0, 7); ctx.fill();
+  }
   ctx.restore();
 }
 let tourBuf = null;
@@ -1202,8 +1676,14 @@ function frame(now) {
   render(now / 1000);
   requestAnimationFrame(frame);
 }
+addEventListener("mousedown", (e) => {
+  G.lastInput = performance.now();
+  const q = $("#quests");
+  if (q && q.classList.contains("open") && !e.target.closest("#quests, #btn-quests")) q.classList.remove("open");
+});
 addEventListener("keydown", (e) => {
-  if (G.modal) return;
+  G.lastInput = performance.now();
+  if (G.modal) { if (e.key === "Escape" && UI.onEsc) { e.preventDefault(); sfx("pop"); UI.onEsc(); } return; }
   if (Shop.keydown(e)) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(k)) e.preventDefault();
@@ -1223,6 +1703,8 @@ cv.addEventListener("click", (e) => Shop.onClick(e));
     $("#screen").hidden = false; $("#screen").innerHTML = `<div class="panel" style="padding:20px">Couldn't load the game files (${e.message}).<br>Open it through a web server, not by double-clicking the file.</div>`;
     return;
   }
+  $("#hud-next").onclick = () => $("#hud-me").onclick();
+  $("#hud-me").onclick = () => { if (G.state === "play" && !G.modal && !G.placing && !G.eating) { sfx("pop"); Prog.openRoad(); } };
   titleScreen();
   window.__G = G;   // handy for debugging in the browser console
 })();

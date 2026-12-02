@@ -7,16 +7,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Creepster&family=Fredoka:wght@600&family=Playfair+Display:wght@700&family=Anton&family=Quicksand:wght@600&family=Space+Mono:wght@700&family=Caveat:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 <canvas id="world"></canvas>
 
 <!-- HUD -->
 <div id="hud" hidden>
-  <div class="clock">☀️ <span id="hud-day">Day 1</span> · <span id="hud-goal">0/5 clients</span></div>
+  <div class="clock">☀️ <span id="hud-day">Day 1</span> · <span id="hud-time">9:00</span> · <span id="hud-goal">0/5 clients</span><span id="hud-golden" class="hpill gold" hidden></span></div>
   <div class="stats">
-    <div class="money">💰 <span id="hud-money">$0</span></div>
+    <button id="hud-me" class="me" title="Agency Road">
+      <span class="me-ring" id="hud-ring"><img id="hud-face" alt=""><b id="hud-lv">1</b></span>
+      <span class="me-info"><span class="me-rank" id="hud-rank">Newbie</span><span class="money">💰 <span id="hud-money">$0</span></span><span class="me-xp" id="hud-xptxt">0/100 XP</span></span>
+    </button>
+    <div id="hud-next"></div>
     <div class="energy">⚡<div class="bar"><i id="hud-energy"></i></div></div>
     <div class="energy water">💧<div class="bar"><i id="hud-water"></i></div></div>
     <div class="energy hunger">🍔<div class="bar"><i id="hud-hunger"></i></div></div>
@@ -26,6 +30,7 @@
   <div id="prompt" hidden></div>
   <div id="toasts"></div>
   <div id="dock"></div>
+  <div id="quests"></div>
   <div id="place-hint" hidden></div>
 </div>
 
@@ -33,9 +38,15 @@
 <div id="screen" hidden></div>
 <div id="modal" hidden><div class="card" id="modal-card"></div></div>
 
-<script src="js/data.js?v=21"></script>
-<script src="js/minigames.js?v=21"></script>
-<script src="js/shop.js?v=21"></script>
-<script src="js/main.js?v=21"></script>
+<script src="js/data.js?v=55"></script>
+<script src="js/ui.js?v=55"></script>
+<script src="js/minigames.js?v=55"></script>
+<script src="js/shop.js?v=55"></script>
+<script src="js/office.js?v=55"></script>
+<script src="js/progress.js?v=55"></script>
+<script src="js/agency.js?v=55"></script>
+<script src="js/luxe.js?v=55"></script>
+<script src="js/jobs.js?v=55"></script>
+<script src="js/main.js?v=55"></script>
 </body>
 </html>

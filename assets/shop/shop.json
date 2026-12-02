@@ -116,6 +116,123 @@
    "flat": false,
    "w": 66,
    "h": 120
+  },
+  {
+   "id": "cactus",
+   "name": "Tiny Cactus",
+   "price": 30,
+   "day": 1,
+   "flat": false,
+   "w": 48,
+   "h": 72
+  },
+  {
+   "id": "plush",
+   "name": "Teddy Bear",
+   "price": 45,
+   "day": 1,
+   "flat": false,
+   "w": 54,
+   "h": 57
+  },
+  {
+   "id": "lavalamp",
+   "name": "Lava Lamp",
+   "price": 50,
+   "day": 1,
+   "flat": false,
+   "w": 36,
+   "h": 78
+  },
+  {
+   "id": "bonsai",
+   "name": "Bonsai",
+   "price": 70,
+   "day": 2,
+   "flat": false,
+   "w": 66,
+   "h": 60
+  },
+  {
+   "id": "globe",
+   "name": "Desk Globe",
+   "price": 80,
+   "day": 2,
+   "flat": false,
+   "w": 54,
+   "h": 72
+  },
+  {
+   "id": "armchair",
+   "name": "Comfy Armchair",
+   "price": 130,
+   "day": 2,
+   "flat": false,
+   "w": 96,
+   "h": 90
+  },
+  {
+   "id": "speaker",
+   "name": "Big Speaker",
+   "price": 110,
+   "day": 3,
+   "flat": false,
+   "w": 60,
+   "h": 102
+  },
+  {
+   "id": "guitar",
+   "name": "Guitar",
+   "price": 150,
+   "day": 3,
+   "flat": false,
+   "w": 54,
+   "h": 132
+  },
+  {
+   "id": "duck",
+   "name": "Giant Duck",
+   "price": 120,
+   "day": 4,
+   "flat": false,
+   "w": 78,
+   "h": 72
+  },
+  {
+   "id": "surfboard",
+   "name": "Surfboard",
+   "price": 170,
+   "day": 4,
+   "flat": false,
+   "w": 48,
+   "h": 144
+  },
+  {
+   "id": "bike",
+   "name": "City Bike",
+   "price": 220,
+   "day": 5,
+   "flat": false,
+   "w": 132,
+   "h": 84
+  },
+  {
+   "id": "hoop",
+   "name": "Mini Hoop",
+   "price": 260,
+   "day": 5,
+   "flat": false,
+   "w": 78,
+   "h": 144
+  },
+  {
+   "id": "vending",
+   "name": "Snack Machine",
+   "price": 420,
+   "day": 7,
+   "flat": false,
+   "w": 90,
+   "h": 150
   }
  ],
  "cat": {

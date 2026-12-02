@@ -114,9 +114,7 @@ function mgIntro(game, ctx) {
 MG.play = async function (game, ctx) {
   ctx.variant = pickVariant(game);
   if (!(await mgIntro(game, ctx))) return null;
-  const score = clamp(await MG[game](ctx), 0, 1);
-  await mgResult(score, ctx);
-  return score;
+  return clamp(await MG[game](ctx), 0, 1);          // the result screen (with what you earned) comes from main.js
 };
 
 // ================================================================== 1. Client Chat (Lav, Gimi, Edin)
@@ -215,7 +213,7 @@ MG.brand = function (ctx) {
     const logo = (cols, clickable) => `<svg viewBox="0 0 200 150" class="paint-logo ${clickable ? "click" : ""}">
       <rect data-part="bg" x="4" y="4" width="192" height="142" rx="14" fill="${cols.bg || "#e9e2d6"}" stroke="#3a2e3f" stroke-width="4"/>
       <g data-part="icon" transform="translate(73 18)" fill="${cols.icon || "#cfc6bb"}" stroke="#3a2e3f" stroke-width="3">${shapeSVG(MOODS[m].shape, "", "", 54).replace(/<\/?svg[^>]*>/g, "")}</g>
-      <text data-part="text" x="100" y="118" text-anchor="middle" font-size="${Math.min(24, Math.floor(260 / ctx.brief.business.length))}" ${ctx.brief.business.length > 11 ? 'textLength="172" lengthAdjust="spacingAndGlyphs"' : ""} font-family="${MOODS[m].font}" fill="${cols.text || "#b7ada2"}" stroke="#3a2e3f" stroke-width="${cols.text ? 0 : 0.6}">${ctx.brief.business}</text></svg>`;
+      <text data-part="text" x="100" y="118" text-anchor="middle" font-size="${Math.min(24, Math.floor(260 / ctx.brief.business.length))}" ${ctx.brief.business.length > 11 ? 'textLength="172" lengthAdjust="spacingAndGlyphs"' : ""} font-family="${MOODS[m].font}" font-weight="700" fill="${cols.text || "#f3ece2"}" stroke="#3a2e3f" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">${ctx.brief.business}</text></svg>`;
     const finish = () => { if (over) return; over = true; ui.stop(); resolve(["bg", "icon", "text"].filter((k) => mine[k] === target[k]).length / 3); };
     const render = () => {
       ui.body.innerHTML = `<div class="paint"><figure>${logo(target, false)}<figcaption>Copy this</figcaption></figure>
@@ -356,12 +354,13 @@ MG.spot = function (ctx) {
     const paint = (c, d, marks) => {
       const x = c.getContext("2d"); x.setTransform(2, 0, 0, 2, 0, 0);
       x.fillStyle = "#fff"; x.fillRect(0, 0, 320, 240);
-      x.fillStyle = d.header; x.fillRect(0, 0, 320, 34);
-      x.fillStyle = "#fff"; x.beginPath(); x.arc(20, 17, 10, 0, 7); x.fill();
+      x.fillStyle = d.header; x.fillRect(0, 0, 320, 34); x.fillStyle = "#2b2230"; x.fillRect(0, 33, 320, 1.5);
+      const hc = parseInt(d.header.slice(1), 16), light = ((hc >> 16) * 0.299 + ((hc >> 8) & 255) * 0.587 + (hc & 255) * 0.114) > 150;
+      x.fillStyle = light ? "#2b2230" : "#fff"; x.beginPath(); x.arc(20, 17, 10, 0, 7); x.fill();
       [200, 236, 272].forEach((nx) => x.fillRect(nx, 14, 28, 6));
       x.fillStyle = "#2b2230"; x.fillRect(20, 60, 150, 14);
       x.fillStyle = "#b9b0bd"; x.fillRect(20, 82, 140, 6); x.fillRect(20, 94, 110, 6);
-      x.fillStyle = d.button; x.beginPath(); x.roundRect(20, 110, 70, 20, 6); x.fill();
+      x.fillStyle = d.button; x.beginPath(); x.roundRect(20, 110, 70, 20, 6); x.fill(); x.strokeStyle = "#2b2230"; x.lineWidth = 1.5; x.stroke();
       if (d.image) { x.fillStyle = "#e6dccf"; x.fillRect(190, 52, 110, 80); x.fillStyle = "#c9b9a4"; x.beginPath(); x.moveTo(200, 122); x.lineTo(235, 82); x.lineTo(262, 112); x.lineTo(275, 98); x.lineTo(292, 122); x.fill(); x.beginPath(); x.arc(278, 70, 7, 0, 7); x.fill(); }
       [[20, "#f6e3b4"], [120, d.card2], [220, "#d6efe1"]].forEach(([cx, col], i) => { if (i === 2 && !d.cards3) return; x.fillStyle = col; x.beginPath(); x.roundRect(cx, 150, 80, 50, 6); x.fill(); x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(cx + 8, 160, 40, 5); x.fillRect(cx + 8, 170, 56, 4); });
       if (d.badge) { x.fillStyle = "#e8322c"; x.beginPath(); x.arc(150, 60, 16, 0, 7); x.fill(); x.fillStyle = "#fff"; x.font = "bold 16px sans-serif"; x.textAlign = "center"; x.fillText("!", 150, 66); }

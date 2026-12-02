@@ -1,0 +1,59 @@
+// Office Days — shared UI pieces: the window shell every big screen uses (shop, lunch, agency, road, pause),
+// rank titles, and the sound switch. Loaded right after data.js; everything runs at runtime.
+"use strict";
+
+// ---------------------------------------------------------------- ranks: a new title at every agency level
+const RANKS = [
+  "", "Newbie", "Hustler", "Go-Getter", "Rising Star", "Local Hero",
+  "Small Studio", "Busy Studio", "Known Name", "Hot Shop", "Award Winner",
+  "City Player", "Big Deal", "Trendsetter", "Powerhouse", "Industry Icon",
+  "Elite Agency", "Global Brand", "Titan", "Living Legend", "Office Legend",
+];
+const rankOf = (lv) => RANKS[Math.min(lv, RANKS.length - 1)] || RANKS[1];
+
+// ---------------------------------------------------------------- "new!" marks: things you just got or just unlocked
+// A key is "window:tab:thing" ("shop:decor:trophy", "office:floor:oak", "agency:clients:2"). The dock shows a red number
+// per window, the window opens on the tab that has the new thing, the card glows, and looking at a tab clears its marks
+const Fresh = {
+  all() { const sv = G.save; return sv ? (sv.fresh = sv.fresh || {}) : {}; },
+  add(key) { Fresh.all()[key] = 1; },
+  has(key) { return !!Fresh.all()[key]; },
+  keys(pre) { return Object.keys(Fresh.all()).filter((k) => k.startsWith(pre)); },
+  count(pre) { return Fresh.keys(pre).length; },
+  tab(win) { const k = Fresh.keys(win + ":")[0]; return k ? k.split(":")[1] : null; },      // where to lead you
+  tabs(win, tabs) { return tabs.map((t) => t[3] ? t : [t[0], t[1], t[2], Fresh.count(`${win}:${t[0]}:`) || ""]); },
+  seen(pre) {                          // you've looked at it: the marks go (the cards on screen keep their glow until redrawn)
+    const all = Fresh.all(); let n = 0;
+    for (const k of Object.keys(all)) if (k.startsWith(pre)) { delete all[k]; n++; }
+    if (n) { saveProgress(); Shop.renderDock(); }
+  },
+  show(body) { const el = body.querySelector(".fresh"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); },
+};
+
+const UI = {
+  // one window shell for every big screen: icon + title + subtitle, wallet, close, optional tabs, a scrolling body
+  win({ icon = "", pic = null, title, sub = "", theme = "", wallet = true, tabs = null, tab = null, body = "", wide = true, fixed = !!tabs, onTab = null, onClose = null, closable = true }) {
+    const card = showModal(`<div class="wnd ${theme}">
+      <header class="win-head"><div class="win-ic">${icon}</div><div class="win-ttl"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>
+        ${wallet ? `<div class="win-wallet"><span>🪙</span><b>${money(G.save.money)}</b></div>` : ""}${closable ? `<button class="win-x" title="Close (Esc)">✕</button>` : ""}</header>
+      ${tabs ? `<nav class="win-tabs">${tabs.map(([k, ic, l, badge]) => `<button class="wtab ${tab === k ? "on" : ""}" data-t="${k}"><span>${ic}</span>${l}${badge ? `<i class="${typeof badge === "number" ? "nb" : ""}">${badge}</i>` : ""}</button>`).join("")}</nav>` : ""}
+      <div class="win-body">${body}</div></div>`);
+    const mc = $("#modal-card"); mc.classList.toggle("wide", !!wide); mc.classList.toggle("fixed", !!fixed); mc.classList.add("winbox");   // fixed: same size on every tab, the body scrolls
+    if (pic) { const ic = card.querySelector(".win-ic"); ic.textContent = ""; ic.appendChild(pic); ic.classList.add("pic"); }
+    const close = () => { UI.close(); if (onClose) onClose(); };
+    const x = card.querySelector(".win-x"); if (x) x.onclick = () => { sfx("pop"); close(); };
+    if (onTab) card.querySelectorAll(".wtab").forEach((b) => b.onclick = () => { sfx("pop"); onTab(b.dataset.t); });
+    UI.onEsc = closable ? close : null;
+    return card;
+  },
+  close() { UI.onEsc = null; closeModal(); const mc = $("#modal-card"); mc.classList.remove("wide", "winbox", "fixed"); },
+  body() { return $("#modal-card .win-body"); },
+  // small building blocks
+  pill(t, k = "") { return `<i class="pill ${k}">${t}</i>`; },
+  pips(n, of) { return `<div class="pips">${Array.from({ length: of }, (_, k) => `<i class="${k < n ? "on" : ""}"></i>`).join("")}</div>`; },
+  info(txt, extra = "") { return `<div class="tipbar"><span class="tb-i">i</span><span>${txt}</span>${extra}</div>`; },
+
+  // ---------------------------------------------------------------- sound switch (remembered)
+  muted: (() => { try { return localStorage.getItem("officeDays.mute") === "1"; } catch (e) { return false; } })(),
+  toggleSound() { UI.muted = !UI.muted; try { localStorage.setItem("officeDays.mute", UI.muted ? "1" : "0"); } catch (e) { /* ignore */ } return UI.muted; },
+};

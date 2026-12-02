@@ -1,0 +1,224 @@
+{
+ "ref": {
+  "floor": 203,
+  "wall": 84,
+  "desk": 38,
+  "plinth": 66
+ },
+ "wallRects": [
+  [
+   4,
+   4,
+   735,
+   316
+  ],
+  [
+   4,
+   254,
+   176,
+   703
+  ],
+  [
+   1864,
+   643,
+   2684,
+   792
+  ],
+  [
+   1864,
+   885,
+   2684,
+   987
+  ],
+  [
+   1864,
+   1091,
+   2684,
+   1158
+  ]
+ ],
+ "glassRects": [
+  [
+   728,
+   250,
+   1854,
+   318
+  ],
+  [
+   4,
+   1150,
+   1644,
+   1290
+  ],
+  [
+   1882,
+   1150,
+   2684,
+   1262
+  ]
+ ],
+ "art": [
+  {
+   "id": "p_sun",
+   "name": "Sunset Poster",
+   "price": 60,
+   "lvl": 1,
+   "road": 0,
+   "w": 54,
+   "h": 66
+  },
+  {
+   "id": "p_hustle",
+   "name": "Go For It Poster",
+   "price": 0,
+   "lvl": 1,
+   "road": 2,
+   "w": 54,
+   "h": 66
+  },
+  {
+   "id": "clock",
+   "name": "Wall Clock",
+   "price": 80,
+   "lvl": 1,
+   "road": 0,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "id": "pennants",
+   "name": "Party Flags",
+   "price": 110,
+   "lvl": 2,
+   "road": 0,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "id": "p_cat",
+   "name": "Cat Poster",
+   "price": 90,
+   "lvl": 2,
+   "road": 0,
+   "w": 54,
+   "h": 66
+  },
+  {
+   "id": "frame",
+   "name": "Mountain Picture",
+   "price": 140,
+   "lvl": 3,
+   "road": 0,
+   "w": 72,
+   "h": 54
+  },
+  {
+   "id": "shelf",
+   "name": "Wall Shelf",
+   "price": 180,
+   "lvl": 4,
+   "road": 0,
+   "w": 90,
+   "h": 51
+  },
+  {
+   "id": "heart",
+   "name": "Neon Heart",
+   "price": 0,
+   "lvl": 1,
+   "road": 5,
+   "w": 51,
+   "h": 45
+  },
+  {
+   "id": "p_rocket",
+   "name": "Rocket Poster",
+   "price": 160,
+   "lvl": 5,
+   "road": 0,
+   "w": 54,
+   "h": 66
+  },
+  {
+   "id": "dartboard",
+   "name": "Dartboard",
+   "price": 0,
+   "lvl": 1,
+   "road": 7,
+   "w": 54,
+   "h": 54
+  },
+  {
+   "id": "lights",
+   "name": "String Lights",
+   "price": 220,
+   "lvl": 6,
+   "road": 0,
+   "w": 126,
+   "h": 30
+  },
+  {
+   "id": "window",
+   "name": "Sky Window",
+   "price": 300,
+   "lvl": 7,
+   "road": 0,
+   "w": 72,
+   "h": 72
+  },
+  {
+   "id": "n_vibes",
+   "name": "Neon: VIBES",
+   "price": 0,
+   "lvl": 1,
+   "road": 9,
+   "w": 81,
+   "h": 39
+  },
+  {
+   "id": "tv",
+   "name": "Stats TV",
+   "price": 0,
+   "lvl": 1,
+   "road": 12,
+   "w": 96,
+   "h": 60
+  },
+  {
+   "id": "n_boss",
+   "name": "Neon: BOSS",
+   "price": 480,
+   "lvl": 10,
+   "road": 0,
+   "w": 69,
+   "h": 39
+  },
+  {
+   "id": "star",
+   "name": "Gold Star Award",
+   "price": 0,
+   "lvl": 1,
+   "road": 13,
+   "w": 54,
+   "h": 60
+  },
+  {
+   "id": "logo",
+   "name": "Nona X Raze Sign",
+   "price": 0,
+   "lvl": 1,
+   "road": 16,
+   "w": 132,
+   "h": 45
+  },
+  {
+   "id": "crown",
+   "name": "Legend Crown",
+   "price": 0,
+   "lvl": 1,
+   "road": 20,
+   "w": 66,
+   "h": 51
+  }
+ ]
+}
