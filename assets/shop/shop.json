@@ -233,6 +233,105 @@
    "flat": false,
    "w": 90,
    "h": 150
+  },
+  {
+   "id": "roundrug",
+   "name": "Round Blue Rug",
+   "price": 60,
+   "day": 1,
+   "flat": true,
+   "w": 156,
+   "h": 96
+  },
+  {
+   "id": "runner",
+   "name": "Long Runner",
+   "price": 90,
+   "day": 2,
+   "flat": true,
+   "w": 228,
+   "h": 66
+  },
+  {
+   "id": "pawrug",
+   "name": "Paw Print Rug",
+   "price": 90,
+   "day": 2,
+   "flat": true,
+   "w": 144,
+   "h": 96
+  },
+  {
+   "id": "razemat",
+   "name": "RAZE Welcome Mat",
+   "price": 110,
+   "day": 2,
+   "flat": true,
+   "w": 138,
+   "h": 78
+  },
+  {
+   "id": "mossrug",
+   "name": "Moss Rug",
+   "price": 100,
+   "day": 3,
+   "flat": true,
+   "w": 150,
+   "h": 96
+  },
+  {
+   "id": "checker",
+   "name": "Checker Mat",
+   "price": 120,
+   "day": 3,
+   "flat": true,
+   "w": 162,
+   "h": 102
+  },
+  {
+   "id": "nonarug",
+   "name": "Nona Rug",
+   "price": 160,
+   "day": 3,
+   "flat": true,
+   "w": 162,
+   "h": 114
+  },
+  {
+   "id": "rainbow",
+   "name": "Rainbow Rug",
+   "price": 140,
+   "day": 4,
+   "flat": true,
+   "w": 186,
+   "h": 108
+  },
+  {
+   "id": "persian",
+   "name": "Persian Rug",
+   "price": 220,
+   "day": 4,
+   "flat": true,
+   "w": 222,
+   "h": 132
+  },
+  {
+   "id": "nonaxraze",
+   "name": "NONA x RAZE Rug",
+   "price": 280,
+   "day": 5,
+   "flat": true,
+   "w": 312,
+   "h": 126
+  },
+  {
+   "id": "teamrug",
+   "name": "Team Rug",
+   "price": 420,
+   "day": 6,
+   "flat": true,
+   "w": 258,
+   "h": 144
   }
  ],
  "cat": {

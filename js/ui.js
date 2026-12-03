@@ -21,10 +21,11 @@ const Fresh = {
   keys(pre) { return Object.keys(Fresh.all()).filter((k) => k.startsWith(pre)); },
   count(pre) { return Fresh.keys(pre).length; },
   tab(win) { const k = Fresh.keys(win + ":")[0]; return k ? k.split(":")[1] : null; },      // where to lead you
-  tabs(win, tabs) { return tabs.map((t) => t[3] ? t : [t[0], t[1], t[2], Fresh.count(`${win}:${t[0]}:`) || ""]); },
+  ALIAS: { "office:decor:": ["office:luxe:", "office:art:"], "shop:snacks:": ["shop:drinks:"], "shop:groceries:": ["shop:extras:"] },     // tabs that were merged into one
+  tabs(win, tabs) { return tabs.map((t) => { if (t[3]) return t; const p = `${win}:${t[0]}:`; return [t[0], t[1], t[2], [p, ...(Fresh.ALIAS[p] || [])].reduce((n, q) => n + Fresh.count(q), 0) || ""]; }); },
   seen(pre) {                          // you've looked at it: the marks go (the cards on screen keep their glow until redrawn)
-    const all = Fresh.all(); let n = 0;
-    for (const k of Object.keys(all)) if (k.startsWith(pre)) { delete all[k]; n++; }
+    const all = Fresh.all(), pres = [pre, ...(Fresh.ALIAS[pre] || [])]; let n = 0;
+    for (const k of Object.keys(all)) if (pres.some((p) => k.startsWith(p))) { delete all[k]; n++; }
     if (n) { saveProgress(); Shop.renderDock(); }
   },
   show(body) { const el = body.querySelector(".fresh"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); },
@@ -32,12 +33,13 @@ const Fresh = {
 
 const UI = {
   // one window shell for every big screen: icon + title + subtitle, wallet, close, optional tabs, a scrolling body
-  win({ icon = "", pic = null, title, sub = "", theme = "", wallet = true, tabs = null, tab = null, body = "", wide = true, fixed = !!tabs, onTab = null, onClose = null, closable = true, extra = "" }) {
+  win({ icon = "", pic = null, title, sub = "", theme = "", wallet = true, tabs = null, tab = null, body = "", wide = true, fixed = !!tabs, onTab = null, onClose = null, closable = true, extra = "", live = /(^| )t-(shop|office|agency|jobs|food)( |$)/.test(theme) }) {
     const card = showModal(`<div class="wnd ${theme}">
       <header class="win-head"><div class="win-ic">${icon}</div><div class="win-ttl"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>
         ${extra}${wallet ? `<div class="win-wallet"><span>💰</span><b>${money(G.save.money)}</b></div>` : ""}${closable ? `<button class="win-x" title="Close (Esc)">✕</button>` : ""}</header>
       ${tabs ? `<nav class="win-tabs">${tabs.map(([k, ic, l, badge]) => `<button class="wtab ${tab === k ? "on" : ""}" data-t="${k}"><span>${ic}</span>${l}${badge ? `<i class="${typeof badge === "number" ? "nb" : ""}">${badge}</i>` : ""}</button>`).join("")}</nav>` : ""}
       <div class="win-body">${body}</div></div>`);
+    G.live = !!live;                    // shops, decor, perks, jobs, lunch: time keeps running while you browse (pause and the road stop it)
     const mc = $("#modal-card"); mc.classList.toggle("wide", !!wide); mc.classList.toggle("fixed", !!fixed); mc.classList.add("winbox");   // fixed: same size on every tab, the body scrolls
     if (pic) { const ic = card.querySelector(".win-ic"); ic.textContent = ""; ic.appendChild(pic); ic.classList.add("pic"); }
     const close = () => { UI.close(); if (onClose) onClose(); };
@@ -46,7 +48,7 @@ const UI = {
     UI.onEsc = closable ? close : null;
     return card;
   },
-  close() { UI.onEsc = null; closeModal(); const mc = $("#modal-card"); mc.classList.remove("wide", "winbox", "fixed"); },
+  close() { UI.onEsc = null; if (window.Shop && Shop.hold) Shop.hold.clear(); closeModal(); const mc = $("#modal-card"); mc.classList.remove("wide", "winbox", "fixed"); },
   body() { return $("#modal-card .win-body"); },
   // small building blocks
   pill(t, k = "") { return `<i class="pill ${k}">${t}</i>`; },

@@ -49,7 +49,7 @@ const STYLES = {
 const STYLE_DEFAULT = { floor: "concrete", wall: "charcoal", desk: "black" };
 const STYLE_WORD = { floor: "floor", wall: "wall paint", desk: "desks", art: "wall art" };
 // where each door's "floor seen through the open doorway" picture is cut from (same offsets as the asset tool)
-const DOOR_SRC = { office1: [0, 103], office2: [0, 103], kitchen: [80, 0], lounge: [0, 60], entrance: [0, 30], office3: [-40, 0], wc1: [-30, 0], wc2: [-30, 0] };
+const DOOR_SRC = { office1: [0, 103], office2: [0, 103], kitchen: [80, 0], lounge: [0, 60], entrance: [0, 30], office3: [-40, 0], wc1: [-30, 0], wc2: [-30, 0], meeting: [0, 70], front2: [0, 30] };
 
 // ---------------------------------------------------------------- patterns: small tiles that repeat
 function rng(seed) { let s = seed; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -116,14 +116,14 @@ const Office = {
 
   // ---------------------------------------------------------------- loading
   load(jobs) {
-    jobs.push(fetch("assets/style/style.json?v=3").then((r) => r.json()).then((d) => {
+    jobs.push(fetch("assets/style/style.json?v=4").then((r) => r.json()).then((d) => {
       Office.data = d;
       d.wallRects = d.wallRects.concat(d.glassRects || []);            // a sign can hang on a glass wall too
       d.art.forEach((a) => { a.road = 0; });
       for (let L = 2; L <= ROAD_MAX; L++) for (const [k, id] of Office.gifts(L)) Office.def(k, id).road = L;
       return Promise.all(d.art.map((a) => loadImg(`assets/style/art/${a.id}.png`).then((i) => { Shop.img[a.id] = i; })));
     }));
-    jobs.push(loadImg("assets/style/mask.png?v=3").then((i) => { Office.maskImg = i; }));
+    jobs.push(loadImg("assets/style/mask.png?v=4").then((i) => { Office.maskImg = i; }));
   },
   // wall art behaves like decor (your stuff, edit mode), it just hangs on a wall
   artDef(id) { const a = Office.data && Office.data.art.find((x) => x.id === id); return a ? Object.assign(a, { flat: true, wall: true }) : null; },
@@ -135,6 +135,16 @@ const Office = {
     const sv = G.save;
     sv.style = Object.assign({}, STYLE_DEFAULT, sv.style || {}); sv.styles = sv.styles || {}; sv.gifts = sv.gifts || {};
     for (const k of Object.keys(STYLE_DEFAULT)) if (!Office.owned(k, sv.style[k])) sv.style[k] = STYLE_DEFAULT[k];
+    if (!sv.meetV) {                                   // v87: the dark block top left is the meeting room now: what hung there drops into your stuff
+      sv.meetV = 1; sv.decor = sv.decor || []; sv.decorBag = sv.decorBag || {};
+      const gone = sv.decor.filter((o) => { const d = Shop.decorDef(o.id); if (!d || !d.wall) return false;
+        const r = Shop.base(o.id, o.x, o.y); return r[0] < 742 && r[1] < 320 && !Office.onWall(r); });
+      for (const o of gone) { sv.decorBag[o.id] = (sv.decorBag[o.id] || 0) + 1; Fresh.add("office:decor:" + o.id); if (Office.artDef(o.id)) Fresh.add("office:art:" + o.id); }
+      if (gone.length) {
+        sv.decor = sv.decor.filter((o) => !gone.includes(o));
+        setTimeout(() => toast(`📦 New meeting room! ${gone.length} thing${gone.length > 1 ? "s" : ""} from that wall dropped into your stuff.`), 2200);
+      }
+    }
     let late = 0;
     for (let L = 2; L <= Math.min(sv.level || 1, ROAD_MAX); L++) if (!Prog.queue.includes(L)) late += Office.giveLevel(L);   // (a level-up still waiting to be shown hands over its own)
     if (late) setTimeout(() => toast(`🎁 ${late} Road reward${late > 1 ? "s" : ""} waiting for you in Office.`), 2600);
@@ -169,7 +179,14 @@ const Office = {
     const cv = tileCanvas(W, H, (x) => {
       x.imageSmoothingEnabled = false;
       const paint = (x0, y0, w, h) => {
-        if (st.pat) { const p = Office.pattern(st.pat); x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip(); x.scale(0.5, 0.5); x.fillStyle = x.createPattern(p.c, "repeat"); x.fillRect(0, 0, W * 2, H * 2); x.restore(); }
+        if (st.fx && kind === "desk" && typeof DESKTOP_FX !== "undefined") {
+          const im = x.createImageData(w, h), o = [0, 0, 0];
+          for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+            DESKTOP_FX[st.fx](xx * 2 + 400, yy * 2 + 300, o);
+            const q = (yy * w + xx) * 4; im.data[q] = o[0]; im.data[q + 1] = o[1]; im.data[q + 2] = o[2]; im.data[q + 3] = 255;
+          }
+          x.putImageData(im, x0, y0);
+        } else if (st.pat) { const p = Office.pattern(st.pat); x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip(); x.scale(0.5, 0.5); x.fillStyle = x.createPattern(p.c, "repeat"); x.fillRect(0, 0, W * 2, H * 2); x.restore(); }
         else { x.fillStyle = st.c ? `rgb(${st.c})` : base; x.fillRect(x0, y0, w, h); }
       };
       const ink = "#2b2230";
@@ -264,6 +281,7 @@ const Office = {
     const plan = [null, F, Wl, D].map((s) => s && (s.c || s.pat || s.fx) ? { c: s.c, p: s.pat ? Office.pattern(s.pat) : null } : null);
     const wfx = Wl && Wl.fx && typeof WALL_FX !== "undefined" ? WALL_FX[Wl.fx] : null, wg = wfx ? Office.wallGeo() : null, o = [0, 0, 0];
     const ffx = F && F.fx && typeof FLOOR_FX !== "undefined" ? FLOOR_FX[F.fx] : null;
+    const dfx = D && D.fx && typeof DESKTOP_FX !== "undefined" ? DESKTOP_FX[D.fx] : null;
     for (let y = 0, i = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, i++, j += 4) {
       const k = kind[i]; if (!k) continue;
       const pl = plan[k]; if (!pl) continue;
@@ -274,6 +292,7 @@ const Office = {
       }
       if (k === 2 && wfx) { wfx(x, y, wg.up[i], wg.vh[i], wg.left[i], wg.hw[i], o); r = o[0]; g = o[1]; b = o[2]; }
       else if (k === 1 && ffx) { ffx(x, y, o); r = o[0]; g = o[1]; b = o[2]; }
+      else if (k === 3 && dfx) { dfx(x, y, o); r = o[0]; g = o[1]; b = o[2]; }
       else if (pl.p) { const q = ((y % pl.p.h) * pl.p.w + (x % pl.p.w)) * 4, pd = pl.p.d; r = pd[q]; g = pd[q + 1]; b = pd[q + 2]; }
       else { r = pl.c[0]; g = pl.c[1]; b = pl.c[2]; }
       d[j] += (r * s - d[j]) * t; d[j + 1] += (g * s - d[j + 1]) * t; d[j + 2] += (b * s - d[j + 2]) * t;   // outlines (t = 0) stay as drawn, soft edges mix
@@ -295,46 +314,90 @@ const Office = {
   // ---------------------------------------------------------------- the Office window
   open(tab) {
     if (tab) Office.tab = tab;
+    if (Office.tab === "luxe" || Office.tab === "art") Office.tab = "decor";
     const sv = G.save, t = Office.tab;
-    const tabs = [["decor", "🪴", "Decor"], ["luxe", "💎", "Luxe"], ["art", "🖼️", "Wall art"], ["floor", "🟫", "Floor"], ["wall", "🎨", "Walls"], ["desk", "🖥️", "Desks"]];
+    if (t !== Office.shown) Shop.hold.clear(); Office.shown = t;      // a new page: bought things move to the top
+    const tabs = [["decor", "🪴", "Decor"], ["floor", "🪵", "Floors"], ["wall", "🧱", "Walls"], ["desk", "🖥️", "Desks"]];
     if (!tabs.some((x) => x[0] === t)) { Office.tab = "decor"; return Office.open(); }
-    const sub = { decor: "+1% pay for every item you place.", luxe: "Big bonuses while they stand in the office.", floor: "Fancy floors raise pay.", wall: "Fancy walls bring more clients.", desk: "Fancy desks make work faster.", art: "+1% pay for every piece on the wall." }[t];
-    const canMove = t === "decor" ? sv.decor.some((o) => !Office.artDef(o.id)) : t === "art" ? sv.decor.some((o) => Office.artDef(o.id)) : false;
+    const sub = { decor: "Things for the office. Decor and wall art add +1% pay each, luxe pieces pay big.", floor: "Fancy floors raise pay.", wall: "Fancy walls bring more clients.", desk: "Fancy desks make work faster." }[t];
+    const canMove = t === "decor" && sv.decor.length > 0;
     UI.win({ icon: "🪴", title: "Decor", sub, theme: "t-office", tabs: Fresh.tabs("office", tabs), tab: t, onTab: (k) => Office.open(k),
       extra: canMove ? `<button class="win-move" data-edit="1">✋ Move things</button>` : "" });
     document.querySelectorAll(".win-move").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
     const body = UI.body(), lv = sv.level;
-    if (t === "decor" || t === "luxe") { const was = Shop.tab; Shop.tab = t; Shop.renderTab(body); Shop.tab = was; return; }
-    const lockOf = (it) => it.road ? (sv.gifts[it.road] ? "" : `🗺️ Road · Level ${it.road}`) : lv < (it.lvl || 1) ? `🔒 Level ${it.lvl}` : "";
-    const isNew = (id) => Fresh.has(`office:${t}:${id}`);
-    const mine = (it) => t === "art" ? (sv.decorBag[it.id] || 0) > 0 || sv.decor.some((o) => o.id === it.id) : Office.owned(t, it.id);
-    const rank = (it) => mine(it) ? 0 : it.road ? 3 : lockOf(it) ? 2 : 1;     // yours, then what you can buy, then locked, road rewards last
-    const order = (a, b) => rank(a) - rank(b) || (rank(a) === 3 ? a.road - b.road : Office.price(a) - Office.price(b));   // cheapest first, expensive at the bottom
-    let cards;
-    if (t === "art") {
-      cards = [...Office.data.art].sort(order).map((a) => {
-        const have = sv.decorBag[a.id] || 0, up = sv.decor.filter((o) => o.id === a.id).length, own = have || up, lock = lockOf(a) && !own ? lockOf(a) : "";
+    const lockOf = (it) => it.road ? (sv.gifts[it.road] ? "" : `🔒 Level ${it.road}`) : lv < (it.lvl || 1) ? `🔒 Level ${it.lvl}` : "";
+    const sorter = (k) => {
+      const mine = (it) => k === "art" ? (sv.decorBag[it.id] || 0) > 0 || sv.decor.some((o) => o.id === it.id) : Office.owned(k, it.id);
+      const rank = (it) => mine(it) && !Shop.hold.has(it.id) ? 0 : it.road ? 3 : lockOf(it) ? 2 : 1;     // yours, then what you can buy, then locked, road rewards last
+      return (a, b) => rank(a) - rank(b) || (rank(a) === 3 ? a.road - b.road : Office.price(a) - Office.price(b));   // cheapest first
+    };
+    const bind = (el) => {
+      el.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => Office.buy(...b.dataset.buy.split(":")));
+      el.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => Office.use(...b.dataset.use.split(":")));
+      el.querySelectorAll("[data-peek]").forEach((b) => b.onclick = () => Office.peek(...b.dataset.peek.split(":")));
+      el.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(b.dataset.place); });
+      el.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
+    };
+    if (t === "decor") {
+      const isNew = (id) => Fresh.has(`office:art:${id}`);
+      const art = [...Office.data.art].sort(sorter("art")).map((a) => {
+        const have = sv.decorBag[a.id] || 0, own = Shop.ownedN(a.id), lock = lockOf(a) && !own ? lockOf(a) : "";
         const c = Prog.cost(Office.price(a));               // got one already (even a Road gift)? buy another
-        const act = (a.road && !own ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`) +
-          (have ? `<button class="suse" data-place="${a.id}">Hang</button>` : "");
-        return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: a.road && !own ? "<span>🗺️ Road reward</span>" : "<span>🖼️ +1% pay</span>", act, locked: !!lock, lockText: lock, count: have, cls: a.road && !own ? "gift" : "", fresh: isNew(a.id) });
+        const buy = a.road && !own ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`;
+        const act = own ? Shop.duo(buy, a.id, have, "Hang") : buy;
+        return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: own ? Shop.ownTag(own) : a.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, cls: own ? "mine" : a.road ? "gift" : "", fresh: isNew(a.id) });
       });
-    } else {
-      cards = [...STYLES[t]].sort(order).map((s) => {
-        const own = Office.owned(t, s.id), on = sv.style[t] === s.id, lock = own ? "" : lockOf(s), c = Prog.cost(s.price || 0);
-        const act = on ? `<span class="done-tag">✓ In use</span>` : own ? `<button class="suse" data-use="${t}:${s.id}">Use</button>`
-          : s.road ? "" : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
-        const peek = own ? "" : `<button class="speek" data-peek="${t}:${s.id}" title="Try it in your office" aria-label="Try it in your office">👀</button>`;
-        return Shop.card({ img: Office.pic(t, s.id), name: s.name, line: s.boost ? `<span class="lx-boost">${boostText(...s.boost)}</span>` : s.road && !own ? "<span>🗺️ Road reward</span>" : "", act, peek, locked: !!lock, lockText: lock, cls: (on ? "owned on " : "") + (s.road && !own ? "gift" : ""), fresh: isNew(s.id) });
-      });
+      const CATS = [["all", "✨", "All"], ["plants", "🌿", "Plants"], ["furniture", "🛋️", "Furniture"], ["rugs", "🧶", "Rugs"], ["lights", "💡", "Lights"], ["fun", "🎮", "Fun"], ["art", "🖼️", "Wall art"], ["luxe", "💎", "Luxe"], ["mine", "✓", "Owned"]];
+      const fc = Office.fc || "all";
+      body.innerHTML = `<div class="dfilt"><label class="dsearch"><span>🔍</span><input type="search" placeholder="Search decor…" value="${(Office.fq || "").replace(/"/g, "")}"></label>
+          <div class="dchips">${CATS.map(([k, ic, l]) => `<button class="dchip ${k === fc ? "on" : ""}" data-fc="${k}"><span>${ic}</span>${l}</button>`).join("")}</div></div>
+        <p class="dnone" hidden>Nothing here yet. Try another filter.</p>
+        <section class="dsec"><h4>🪴 Decor <small>+1% pay each</small></h4><div class="ds-decor"></div></section>
+        <section class="dsec"><h4>🖼️ Wall art <small>+1% pay each</small></h4><div class="ds-art"><div class="c2-grid of-grid">${art.join("")}</div></div></section>
+        <section class="dsec lux"><h4>💎 Luxe <small>one of each · big bonuses</small></h4><div class="ds-luxe"></div></section>`;
+      const was = Shop.tab; Shop.tab = "decor"; Shop.renderTab(body.querySelector(".ds-decor")); Shop.tab = was;
+      bind(body.querySelector(".ds-art"));
+      Luxe.renderTab(body.querySelector(".ds-luxe"));
+      Fresh.seen("office:decor:");
+      const inp = body.querySelector(".dsearch input");
+      inp.oninput = () => { Office.fq = inp.value; Office.filter(body); };
+      body.querySelectorAll("[data-fc]").forEach((b) => b.onclick = () => { sfx("pop"); Office.fc = b.dataset.fc; body.querySelectorAll(".dchip").forEach((c) => c.classList.toggle("on", c === b)); Office.filter(body); });
+      Office.filter(body);
+      return;
     }
+    const isNew = (id) => Fresh.has(`office:${t}:${id}`);
+    const cards = [...STYLES[t]].sort(sorter(t)).map((s) => {
+      const own = Office.owned(t, s.id), on = sv.style[t] === s.id, lock = own ? "" : lockOf(s) || (s.boost ? Boost.useless(s.boost[0]) : ""), c = Prog.cost(s.price || 0);
+      const act = on ? `<span class="done-tag">✓ In use</span>` : own ? `<button class="suse" data-use="${t}:${s.id}">Use</button>`
+        : s.road ? "" : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
+      const peek = own || lock ? "" : `<button class="speek" data-peek="${t}:${s.id}" title="Try it in your office" aria-label="Try it in your office">${Shop.icon("peek")}</button>`;
+      return Shop.card({ img: Office.pic(t, s.id), name: s.name, badge: s.boost, line: s.road && !own ? "<span>🗺️ Road reward</span>" : "", act, peek, locked: !!lock, lockText: lock, cls: "c2fill " + (on ? "owned on " : "") + (s.road && !own ? "gift" : ""), fresh: isNew(s.id) });
+    });
     body.innerHTML = `<div class="c2-grid of-grid">${cards.join("")}</div>`;
     Fresh.show(body); Fresh.seen(`office:${t}:`);
-    body.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => Office.buy(...b.dataset.buy.split(":")));
-    body.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => Office.use(...b.dataset.use.split(":")));
-    body.querySelectorAll("[data-peek]").forEach((b) => b.onclick = () => Office.peek(...b.dataset.peek.split(":")));
-    body.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(b.dataset.place); });
-    body.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
+    bind(body);
+  },
+  // ---------------------------------------------------------------- Decor filters: what kind of thing each piece is
+  DECOR_CAT: { plant: "plants", monstera: "plants", cactus: "plants", bonsai: "plants", lamp: "lights", lavalamp: "lights", neon: "lights",
+    rug: "rugs", roundrug: "rugs", runner: "rugs", pawrug: "rugs", razemat: "rugs", mossrug: "rugs", checker: "rugs", nonarug: "rugs", rainbow: "rugs", persian: "rugs", nonaxraze: "rugs", teamrug: "rugs",
+    beanbag: "furniture", bookshelf: "furniture", armchair: "furniture", fridge: "furniture", vending: "furniture", cattree: "furniture" },
+  filter(body) {
+    const sv = G.save, q = (Office.fq || "").trim().toLowerCase(), fc = Office.fc || "all", info = {};
+    const mineD = (id) => (sv.decorBag[id] || 0) > 0 || sv.decor.some((o) => o.id === id);
+    for (const d of Shop.data.decor) info[d.name] = { cat: Office.DECOR_CAT[d.id] || "fun", mine: mineD(d.id) };
+    for (const a of Office.data.art) info[a.name] = { cat: "art", mine: mineD(a.id) };
+    for (const L of LUXE) info[L.name] = { cat: "luxe", mine: Luxe.lv(L.id) > 0 };
+    let any = false;
+    body.querySelectorAll(".dsec").forEach((sec) => {
+      let n = 0;
+      sec.querySelectorAll(".c2").forEach((c) => {
+        const nm = (c.querySelector(".c2-name") || {}).textContent || "", it = info[nm] || { cat: "fun" };
+        const ok = (fc === "all" || (fc === "mine" ? it.mine : it.cat === fc)) && (!q || nm.toLowerCase().includes(q));
+        c.hidden = !ok; if (ok) n++;
+      });
+      sec.hidden = !n; if (n) any = true;
+    });
+    const none = body.querySelector(".dnone"); if (none) none.hidden = any;
   },
   price(it) { return it.price || (it.road ? 40 + it.road * 30 : 0); },     // Road gifts are free once; another copy costs a little
   // try a floor / wall / desk on the real office for a few seconds, then it goes back
@@ -345,7 +408,7 @@ const Office = {
     UI.close(); sfx("pop");
     sv.style[kind] = id; Office.apply();
     const bar = document.createElement("div"); bar.className = "peek-bar";
-    bar.innerHTML = `<span>👀 Trying <b>${it.name}</b></span><i><b style="animation-duration:6s"></b></i><button>Done</button>`;
+    bar.innerHTML = `<span>${Shop.icon("peek")} Trying <b>${it.name}</b></span><i><b style="animation-duration:6s"></b></i><button>Done</button>`;
     document.body.appendChild(bar);
     const end = (quiet) => {
       if (Office.peeking !== P) return;
@@ -361,7 +424,8 @@ const Office = {
   buy(kind, id) {
     const sv = G.save, it = Office.def(kind, id), c = Prog.cost(Office.price(it));
     const own = kind === "art" && ((sv.decorBag[id] || 0) > 0 || sv.decor.some((o) => o.id === id));
-    if ((it.road && !own) || sv.money < c || (sv.level < (it.lvl || 1) && !own)) return;
+    if ((it.road && !own) || sv.money < c || (sv.level < (it.lvl || 1) && !own) || (!own && it.boost && Boost.useless(it.boost[0]))) return;
+    if (!own && !(kind !== "art" && Office.owned(kind, id))) Shop.hold.add(id);
     sv.money -= c; sfx("coin"); Prog.ev("buy");
     if (kind === "art") { sv.decorBag[id] = (sv.decorBag[id] || 0) + 1; saveProgress(); updateHUD(); UI.close(); return Shop.startPlacing(id); }   // straight onto the wall
     sv.styles[kind + ":" + id] = true; updateHUD(); Office.use(kind, id);

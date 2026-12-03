@@ -7,8 +7,8 @@
 const TEAM_LV = [
   null,
   { cost: 0,   text: "Starting level", short: "" },
-  { cost: 90,  text: "+20% time in their mini-game", short: "⏱️ +20% time", plain: "more time in their mini-game" },
-  { cost: 200, text: "Their tasks pay +15%", short: "💰 +15% pay", plain: "their tasks pay +15%" },
+  { cost: 90,  text: "+20% time in their mini-game", short: "⏱️ +20% mini-game time", plain: "more time in their mini-game" },
+  { cost: 200, text: "Their tasks pay +15%", short: "💰 +15% task pay", plain: "their tasks pay +15%" },
   { cost: 360, text: "Never worse than ★★", short: "⭐ never below ★★", plain: "never worse than ★★", need: 4 },
   { cost: 600, text: "Does their tasks on their own ⚙️", short: "⚙️ works alone", plain: "does their tasks alone ⚙️", need: 6 },
 ];
@@ -31,19 +31,39 @@ const TIERS = [
 // ---------------------------------------------------------------- services
 const MANAGER_LV = [
   null,
-  { cost: 300,   need: 3,  text: "Greets new clients" },
-  { cost: 650,   need: 5,  text: "Tops up their coffee" },
-  { cost: 1100,  need: 8,  text: "Delivers finished projects" },
+  { cost: 200,   need: 2,  text: "Greets new clients" },
+  { cost: 550,   need: 4,  text: "Tops up their coffee" },
+  { cost: 1000,  need: 6,  text: "Delivers finished projects" },
   { cost: 8000,  need: 11, text: "Brings 15% more clients", k: "flow", v: 0.15 },
   { cost: 40000, need: 15, text: "Every client pays +10%", k: "pay", v: 0.1 },
 ];
+// 👟 sneakers: each level makes you walk faster (stacks with the Fast Feet perk)
+const SHOES_LV = [
+  null,
+  { cost: 100,   need: 1,  sp: 0.10, text: "Comfy sneakers" },
+  { cost: 600,   need: 3,  sp: 0.18, text: "Running shoes" },
+  { cost: 2500,  need: 5,  sp: 0.25, text: "Pro trainers" },
+  { cost: 9000,  need: 8,  sp: 0.32, text: "Air sneakers" },
+  { cost: 30000, need: 12, sp: 0.40, text: "Rocket boots" },
+];
 // one-time buys that run by themselves. k / v: a lasting bonus (see Boost in luxe.js)
 const SERVICES = {
+  denibag:   { icon: "🫘", name: "Deni's Bean Bag", cost: 50,   need: 1, desc: "Chill on the black bean bag in Deni's room. Recharges ⚡ like the couch." },
+  midbag:    { icon: "🫘", name: "Middle Bean Bag", cost: 120,  need: 1, desc: "A comfy bean bag next to the rhino, right in the middle of the office." },
+  anywhere:  { icon: "🛍️", name: "Eat Anywhere",    cost: 100,  need: 1, desc: "Eat your Wolt lunch wherever you are. No trip to the kitchen table." },
+  mat:       { icon: "🧺", name: "Welcome Snacks", cost: 80,   need: 1, desc: "A snack bowl on the meeting table. Clients wait 10% longer.", k: "calm", v: 0.10 },
+  water:     { icon: "🫙", name: "Water delivery", cost: 90,   need: 1, desc: "Empty water machines get refilled by themselves." },
+  walkie:    { icon: "📻", name: "Walkie-talkie",  cost: 80,   need: 1, desc: "Radio a teammate from anywhere and do their task on the spot. 3 calls a day." },
+  playlist:  { icon: "🎵", name: "Focus Playlist", cost: 120,  need: 1, desc: "Good music in the office. +10% XP from everything.", k: "xp", v: 0.10 },
+  deskcafe:  { icon: "☕", name: "Desk Coffee",    cost: 140,  need: 2, desc: "A coffee maker on your desk. Tired near your desk? +20 ⚡, 3 cups a day." },
   lunch:     { icon: "🍕", name: "Wolt Premium",   cost: 150,  need: 2, desc: "Deni orders lunch by himself when everyone's half hungry. Always the best food." },
-  water:     { icon: "🫙", name: "Water delivery", cost: 120,  need: 2, desc: "Empty water machines get refilled by themselves." },
-  coffee:    { icon: "🤖", name: "Coffee Robot",   cost: 400,  need: 3, desc: "Brings you a coffee when your energy runs low." },
+  coffee:    { icon: "🤖", name: "Coffee Robot",   cost: 250,  need: 2, desc: "Brings you a coffee when your energy runs low." },
+  nona:      { icon: "🐈", name: "Nona the Cat",   cost: 300,  need: 2, desc: "She lives in the office. Pet her for +10 ⚡." },
+  tipjar:    { icon: "🪙", name: "Tip Jar",        cost: 350,  need: 3, desc: "Happy clients leave a tip: +8% on ★★, +15% on ★★★." },
   fridge:    { icon: "🧊", name: "Smart Fridge",   cost: 600,  need: 4, desc: "Never starve: a free snack when you're very hungry." },
+  overtime:  { icon: "🌙", name: "Overtime",       cost: 900,  need: 4, desc: "The office stays open until 18:30. Clients walk in until 18:00." },
   music:     { icon: "🎷", name: "Lounge Music",   cost: 1500, need: 6, desc: "Smooth jazz. Clients lose patience 15% slower.", k: "calm", v: 0.15 },
+  lockedin:  { icon: "🎧", name: "Locked In",      cost: 2500, need: 7, desc: "Teammates with a task vanish in a puff of smoke and pop up at their desk, ready for you." },
   billboard: { icon: "📣", name: "Billboard",      cost: 4000, need: 9, desc: "Your ad on a big screen. 15% more clients.", k: "flow", v: 0.15 },
 };
 const MANAGER_NAME = "Mona";
@@ -56,15 +76,20 @@ const Agency = {
     const sv = G.save;
     sv.team = sv.team || {}; sv.tiersOwned = sv.tiersOwned || 0; if (typeof sv.tier !== "number") sv.tier = 0;
     sv.services = sv.services || {}; sv.manager = Math.min(sv.manager || 0, MANAGER_LV.length - 1);
+    if (sv.cat) sv.services.nona = true;               // Nona used to be bought at Zeko's: she's a perk now
     if (!sv.tierV) {                                   // "Influencers" were slotted in as tier 2: move older saves up one
       sv.tierV = 2;
       if (sv.tiersOwned >= 2) sv.tiersOwned++;
       if (sv.tier >= 2) sv.tier++;
     }
+    sv.shoes = Math.min(sv.shoes || 0, SHOES_LV.length - 1);
+    if (!sv.shoesV) { sv.shoesV = 1; if ((sv.level || 1) >= SHOES_LV[1].need) Fresh.add("agency:services:shoes"); }
+    if ((sv.level || 1) < SHOES_LV[1].need && sv.fresh) delete sv.fresh["agency:services:shoes"];      // nothing to see there yet
     if (sv.managerIdx == null) sv.managerIdx = Math.floor(Math.random() * G.img.clients.length);
   },
   lv(name) { return (G.save.team && G.save.team[name]) || 1; },
   has(id) { return !!(G.save.services && G.save.services[id]); },
+  shoes() { const L = (G.save && G.save.shoes) || 0; return 1 + (L ? SHOES_LV[L].sp : 0); },
   tier() { return TIERS[G.save.tier || 0]; },
 
   // ---------------------------------------------------------------- effects used around the game
@@ -88,17 +113,19 @@ const Agency = {
   // ---------------------------------------------------------------- day start
   startDay() {
     Agency.init();
-    G.manager = null; G.lastInput = performance.now(); G.closing = false;
+    G.manager = null; G.robot = null; G.lastInput = performance.now(); G.closing = false;
   },
 
   // ---------------------------------------------------------------- every frame while you can move
   update(dt) {
     const t = G.today;
     // 😴 away from the keyboard: pause so nothing drains while you're gone
-    if (performance.now() - (G.lastInput || 0) > 45000 && !G.busy && !G.eating) { G.lastInput = performance.now(); return pauseMenu(true); }
-    // 🌙 closing time: the day always ends, so you can never get stuck on one
-    if (!G.closing && (G.clock >= DAY_END || (G.clock >= LAST_CLIENT && !G.projects.length && t.clients < dayGoal(G.save.day)))) {
-      G.closing = true; toast("🌙 Closing time! The office is wrapping up."); setTimeout(() => { if (G.state === "play") endDay("closing"); }, 1500); return;
+    if (performance.now() - (G.lastInput || 0) > 45000 && !G.busy && !G.eating && !G.placing) { G.lastInput = performance.now(); return pauseMenu(true); }
+    // 🌙 closing time: the day ends at 18:00 (18:30 with Overtime), never earlier (you always get the 1-hour and 30-minute warnings)
+    if (!G.closing && G.clock >= DAY_END) {
+      G.closing = true;
+      if (t.clients < dayGoal(G.save.day)) { setTimeout(() => { if (G.state === "play") outOfTime(); }, 600); return; }
+      toast("🌙 Closing time! The office is wrapping up."); setTimeout(() => { if (G.state === "play") endDay("closing"); }, 1500); return;
     }
     // 🫙 water delivery
     if (Agency.has("water")) G.today.cups.forEach((c, i) => { if (c <= 0) { G.today.cups[i] = CUPS_MAX; toast("🫙 Water delivery refilled a machine."); } });
@@ -106,10 +133,42 @@ const Agency = {
     if (G.hunger <= 10 && !(G.save.kitchenSnacks > 0) && !t.fruitGiven && ((t.lunch && t.lunch.eaten) || G.save.money < 10 || !Shop.unlocked())) {
       t.fruitGiven = true; G.save.kitchenSnacks = 2; toast("🍎 Deni left some fruit on the kitchen table for you."); saveProgress();
     }
+    // ☕ desk coffee: tired and at (or right next to) your desk? the machine on your desk pours you one, 3 a day
+    if (Agency.has("deskcafe") && G.energy <= 70 && (t.deskCups || 0) < 3 && !G.busy && !G.eating && !G.modal) {
+      const p = G.player, near = (G.sitting && G.sitting.where === "desk") || G.world.npcs[G.save.char].talks.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 140);
+      if (near) {
+        t.deskCups = (t.deskCups || 0) + 1; const e0 = G.energy; G.energy = Math.min(100, G.energy + 20); sfx("ok");
+        floatText(p.x, p.y - 210, `☕ +${Math.round(G.energy - e0)} ⚡ (${3 - t.deskCups} left)`); saveProgress();
+      }
+    }
     // 🤖 coffee robot: a coffee when you're running on empty (a few times a day)
-    if (Agency.has("coffee") && G.energy < 20 && !G.sitting && !G.busy && (t.robot || 0) < 4 && G.time > (t.robotAt || 0)) {
-      t.robot = (t.robot || 0) + 1; t.robotAt = G.time + 40; G.energy = Math.min(100, G.energy + 25);
-      sfx("pop"); floatText(G.player.x, G.player.y - 200, "☕ +25 ⚡", "#fff8ef"); toast("🤖 The Coffee Robot brought you a coffee.");
+    if (Agency.has("coffee") && !G.robot && G.energy < 25 && (t.robot || 0) < 4 && G.time >= (t.robotAt || 0)) {
+      t.robot = (t.robot || 0) + 1; Agency.sendRobot(); toast("🤖 The Coffee Robot is bringing you a coffee!");
+    }
+    Agency.updateRobot(dt);
+    // 🎧 locked in: a teammate who gets a task sinks into the floor like a ninja and rises from the shadows at their desk
+    if (Agency.has("lockedin")) for (const [n, st] of Object.entries(G.npc)) {
+      if (st.ninja) {
+        st.ninja.t += dt;
+        if (st.ninja.t >= 0.55) {
+          const tk = G.world.npcs[n].talk; st.ninja = null; st.x = tk[0]; st.y = tk[1]; st.path = []; st.state = "back"; st.moving = false;
+          (G.ninjaIn = G.ninjaIn || {})[n] = performance.now(); sfx("pop");
+        }
+      } else if ((st.state === "walk" || st.state === "idle" || st.state === "back") && Shop.hasTask(n)) {
+        if (st.errand === "lunch" || st.stool != null) {                 // the task comes first: lunch waits
+          st.errand = null; st.stool = null; st.eatUntil = 0;
+          const l = t.lunch; if (l) { l.crew = (l.crew || []).filter((x) => x !== n); l.later = l.later || []; if (!l.later.includes(n)) l.later.push(n); }
+        } else if (st.errand === "pickup") { st.errand = null; setTimeout(() => Shop.sendPicker(true), 700); }
+        st.ninja = { t: 0 }; st.path = []; st.moving = false; st.state = "idle"; st.until = Infinity; sfx("step");
+      }
+    }
+    if (Agency.has("lockedin") && t.lunch && t.lunch.ready && t.lunch.later && t.lunch.later.length) {
+      t.lunch.later = t.lunch.later.filter((n) => {
+        const st = G.npc[n]; if (!st) return false;
+        if (Shop.hasTask(n) || st.state !== "sit") return true;           // still working: later
+        if (Shop.joinLunch(n)) toast(`🍔 ${n} finished up and went to eat.`);
+        return false;
+      });
     }
     // 🧊 smart fridge: a free snack when you're very hungry
     if (Agency.has("fridge") && G.hunger < 15 && !G.eating && (t.fridge || 0) < 3) {
@@ -145,7 +204,7 @@ const Agency = {
     const L = G.save.manager; if (!L) return;
     let m = G.manager;
     if (!m) {
-      const home = nearestFree(2160, 250);
+      const h = G.world.meeting.home, home = nearestFree(h[0], h[1]);      // she waits in the meeting room
       m = G.manager = { x: home.x, y: home.y, home, dir: 0, dist: 0, path: [], job: null, cool: 0, moving: false };
     }
     if (!m.job && G.time > m.cool) {
@@ -153,7 +212,7 @@ const Agency = {
         (c.state === "waiting" && c.proj.stage < 0) ||
         (L >= 2 && (c.state === "seated" || c.state === "waiting") && c.proj.stage >= 0 && !c.proj.ready && c.coffee < 45) ||
         (L >= 3 && (c.state === "seated" || c.state === "waiting") && c.proj.ready)));
-      if (c) { m.job = c; const sp = nearestFree(c.x + (c.x > 2300 ? -70 : 70), c.y + 30); m.path = findPath(m, sp); }
+      if (c) { m.job = c; const sp = c.sat ? nearestFree(c.x + (c.x < 369 ? -66 : 66), c.y - 6) : nearestFree(c.x + (c.x > 2300 ? -70 : 70), c.y + 30); m.path = findPath(m, sp); }
       else if (Math.hypot(m.x - m.home.x, m.y - m.home.y) > 20 && !m.path.length) m.path = findPath(m, m.home);
     }
     if (m.path.length) {
@@ -171,9 +230,71 @@ const Agency = {
       sfx("coin"); floatText(c.x, c.y - 200, `+${money(o.total)}`, "#9be7b8");
       toast(`💼 ${MANAGER_NAME} delivered to <b>${c.name}</b> · +${money(o.total)} ${starStr(o.st)}`);
       finishDeliver(c, o.total, o.st);
-    } else if (L >= 2 && c.coffee < 45) { c.coffee = 100; sfx("pop"); floatText(c.x, c.y - 200, "☕", "#fff8ef"); }
+    } else if (L >= 2 && c.coffee < 45) { c.coffee = 100; sfx("pop"); floatText(c.x, c.y - 200, "☕", "#fff8ef"); Prog.ev("topup"); }   // counts for the coffee goal too
+  },
+  // ---------------------------------------------------------------- 🤖 the coffee robot: rolls from the coffee machine to you and back
+  sendRobot() {
+    const home = nearestFree(COFFEE.x, COFFEE.y + 40);
+    G.robot = { x: home.x, y: home.y, home, path: [], state: "go", repath: 0, dist: 0 };
+  },
+  updateRobot(dt) {
+    const r = G.robot; if (!r) return;
+    if (r.state === "go" && (r.repath -= dt) <= 0) { r.repath = 0.8; r.path = findPath(r, nearestFree(G.player.x + 60, G.player.y)); }
+    if (r.state === "go" && Math.hypot(r.x - G.player.x, r.y - G.player.y) < 95) {
+      r.state = "home"; r.path = findPath(r, r.home); G.today.robotAt = G.time + 40;
+      G.energy = Math.min(100, G.energy + 25); sfx("pop"); floatText(G.player.x, G.player.y - 200, "☕ +25 ⚡", "#fff8ef");
+      toast("🤖 Beep boop! Here's your coffee."); return;
+    }
+    if (r.path.length) {
+      const tg = r.path[0], dx = tg.x - r.x, dy = tg.y - r.y, d = Math.hypot(dx, dy), sp = 240 * dt;
+      if (d <= sp) { r.x = tg.x; r.y = tg.y; r.path.shift(); } else { r.x += dx / d * sp; r.y += dy / d * sp; r.dist += sp; }
+    } else if (r.state === "home") G.robot = null;
+  },
+  robotImg() {
+    if (Agency._rb) return Agency._rb;
+    const P = { k: "#2b2230", w: "#eef2f7", g: "#b8c2d0", d: "#7d889a", c: "#3fd6ff", C: "#c9f6ff", r: "#ff4d6d", y: "#ffd23f", m: "#fffaf0", b: "#7a4a2a" };
+    const rows = ["......kkkk......", "......krrk......", ".......kk.......", "...kkkkkkkkkk...", "..kwwwwwwwwwwk..", "..kwkkkkkkkkwk..",
+      "..kwkcCccCckwk..", "..kwkcccccckwk..", "..kwkkkkkkkkwk..", "..kgwwwwwwwwgk..", "...kkkkkkkkkk...", ".....kddddk.....", "...kkkkkkkkkk...",
+      "..kwwwwwwwwwwkkk", ".kgkwwyyyywwkmmk", ".kgkwwyyyywwkbmk", ".kkkwwwwwwwwkmmk", "...kddddddddkkk.", "..kkkkkkkkkkkk..", "..kdk......kdk.."];
+    const c = document.createElement("canvas"); c.width = 32; c.height = 40; const x = c.getContext("2d");
+    rows.forEach((row, j) => [...row].forEach((ch, i) => { if (P[ch]) { x.fillStyle = P[ch]; x.fillRect(i * 2, j * 2, 2, 2); } }));
+    return Agency._rb = c;
+  },
+  // ---------------------------------------------------------------- the ninja effect
+  drawSink(n, st) {                    // sinking into a pool of shadow where they stand
+    const { s, ox, oy } = view, k = Math.min(1, st.ninja.t / 0.55), e = k * k;
+    ctx.fillStyle = `rgba(12,6,20,${0.35 + 0.5 * k})`; ctx.beginPath(); ctx.ellipse(ox + st.x * s, oy + st.y * s, (40 + 30 * k) * s, (12 + 8 * k) * s, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.rect(ox + (st.x - 120) * s, oy + (st.y - 260) * s, 240 * s, 262 * s); ctx.clip();
+    ctx.filter = `brightness(${1 - 0.85 * k})`;
+    drawSprite(G.img[n], 0, st.dir, st.x, st.y + e * 64 * S);
+    ctx.restore();
+  },
+  ninjaIn(n) {                         // 0..1 while they rise from the shadows at their desk, else null
+    const t0 = G.ninjaIn && G.ninjaIn[n]; if (!t0) return null;
+    const k = (performance.now() - t0) / 800; if (k >= 1) { delete G.ninjaIn[n]; return null; } return k;
+  },
+  drawRise(n, w, f, k) {               // a dark silhouette that fades into the real person, with smoke around them
+    const { s, ox, oy } = view, X = ox + w.sitX * s, Y = oy + w.sitY * s;
+    ctx.save(); ctx.globalAlpha = 1 - k; ctx.filter = "brightness(0)";
+    ctx.drawImage(G.img[n + "_sit"], f * FW, 0, FW, FH, X, Y, FW * S * s, FH * S * s); ctx.restore();
+    const cx = w.sitX + 72, cy = w.sitY + 120;
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2 + k * 1.5, r = (30 + 70 * k), sz = (34 - 18 * k) * s;
+      ctx.fillStyle = `rgba(20,12,30,${0.55 * (1 - k)})`;
+      ctx.beginPath(); ctx.arc(ox + (cx + Math.cos(a) * r) * s, oy + (cy + Math.sin(a) * r * 0.5) * s, sz, 0, 7); ctx.fill();
+    }
+  },
+  drawRobot(list) {
+    const r = G.robot; if (!r) return;
+    list.push({ y: r.y, draw: () => {
+      const { s, ox, oy } = view, im = Agency.robotImg(), bob = Math.sin(r.dist / 14) * 1.5;
+      ctx.fillStyle = "rgba(40,30,50,.28)"; ctx.beginPath(); ctx.ellipse(ox + r.x * s, oy + r.y * s, 24 * s, 8 * s, 0, 0, 7); ctx.fill();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(im, ox + (r.x - 16 * S) * s, oy + (r.y - (40 - bob) * S) * s, 32 * S * s, 40 * S * s);
+    } });
   },
   drawManager(list, t) {
+    Agency.drawRobot(list);
     const m = G.manager; if (!m) return;
     const img = G.img.mona;                      // her own look: copper hair, navy blazer, gold badge
     list.push({ y: m.y, draw: () => { drawShadow(m.x, m.y); drawSprite(img, m.moving ? [1, 0, 2, 0][Math.floor(m.dist / 28) % 4] : 0, m.dir, m.x, m.y); },
@@ -185,7 +306,7 @@ const Agency = {
     const sv = G.save; if (!Agency.has("lunch") || sv.woltOff) return false;
     const open = FOODS.filter((f) => sv.day >= f.day && sv.money >= Prog.cost(f.price)), f = open[open.length - 1];   // always the best on the menu
     if (!f) return false;                              // can't afford anything: ask the player instead
-    Shop.order(f.id); toast(`🛵 <b>Wolt+</b>: ${sv.char === "Deni" ? "you" : "Deni"} ordered <b>${f.name}</b> for everyone.`);
+    Shop.order(f.id, true); toast(`🛵 <b>Wolt+</b>: ${sv.char === "Deni" ? "you" : "Deni"} ordered <b>${f.name}</b> for everyone.`);
     return true;
   },
 
@@ -199,23 +320,31 @@ const Agency = {
   // ---------------------------------------------------------------- the upgrades screen: one simple idea per tab
   open(tab) {
     if (tab) Agency.tab = tab;
-    const sub = { team: "Level up your teammates. At level 5 they work alone.", desks: "Better desks: each teammate's tasks pay more.", clients: "Choose who walks in. Tougher clients pay more.", services: "Buy once. They run by themselves.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
-    UI.win({ icon: "🎖️", title: "Perks", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["clients", "🤝", "Clients"], ["services", "🛎️", "Services"], ["perks", "🃏", "Cards"]]), tab: Agency.tab,
-      body: `<div class="ag-body"></div>`, onTab: (k) => Agency.open(k) });
+    if (Agency.tab === "perks") Agency.tab = "team";
+    const sub = { team: "Level up your teammates. At level 5 they work alone.", desks: "Better desks: each teammate's tasks pay more.", clients: "Choose who walks in. Tougher clients pay more.", services: "Buy once. They run by themselves.", boosts: "Quick boosts for today only.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
+    UI.win({ icon: "🚀", title: "Perks", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["clients", "🤝", "Clients"], ["services", "🛎️", "Services"], ["boosts", "⚡", "Boosts"]]), tab: Agency.tab,
+      extra: Prog.perkBtn("ag-perkbtn"), body: `<div class="ag-body"></div>${Prog.perksPop()}`, onTab: (k) => Agency.open(k) });
+    Prog.wirePerks($("#modal-card"));
     Agency.render($(".ag-body"));
+    Fresh.show($(".ag-body"));                        // scroll to what's new, it glows with a NEW ribbon
     Fresh.seen(`agency:${Agency.tab}:`);
   },
+  // what the red number on Perks was about: a glowing card with a NEW ribbon (same as new decor)
+  nw(key) { return Fresh.has(`agency:${Agency.tab}:${key}`) ? "fresh" : ""; },
+  rib(key) { return Fresh.has(`agency:${Agency.tab}:${key}`) ? `<span class="ribbon fresh">UNLOCKED</span>` : ""; },
   btn(key, cost, need) {
-    if (G.save.level < need) return `<span class="need">🔒 Agency level ${need}</span>`;
+    if (G.save.level < need) return `<span class="need">🔒 Level ${need}</span>`;
     return `<button class="sbuy" data-up="${key}" ${G.save.money < cost ? "disabled" : ""}>${bigMoney(cost)}</button>`;
   },
   render(body) {
     const sv = G.save, t = Agency.tab;
+    if (t === "boosts") { const was = Shop.tab; Shop.tab = "boosts"; Shop.renderTab(body); Shop.tab = was; return; }
     if (t === "team") {
       body.innerHTML = `<div class="tm2-grid">${TEAM_ORDER.map((n) => {
         const L = Agency.lv(n), nx = TEAM_LV[L + 1];
-        return `<div class="tm2 ${L >= 5 ? "maxed" : ""}"><img src="${portraitURL(n)}" alt=""><b>${n}</b>${UI.pips(L, 5)}
-          ${nx ? `<small>Next: ${nx.plain}</small>` + Agency.btn("team:" + n, nx.cost, nx.need || 1) : Luxe.turboCard(n)}</div>`;
+        const fk = nx ? "lv" + (L + 1) : "turbo";
+        return `<div class="tm2 ${L >= 5 ? "maxed" : ""} ${Agency.nw(fk)}">${Agency.rib(fk)}<img src="${portraitURL(n)}" alt=""><b>${n}</b>${UI.pips(L, 5)}
+          ${nx ? `<small class="nx-line">Next level<b>${nx.short}</b></small>` + Agency.btn("team:" + n, nx.cost, nx.need || 1) : Luxe.turboCard(n)}</div>`;
       }).join("")}</div>`;
     } else if (t === "desks") {
       Luxe.renderDesks(body);
@@ -231,8 +360,8 @@ const Agency = {
         const est = Math.round(BASE_PAY[Math.max(2, T.minSteps)] * T.pay * lp / 5) * 5;
         const act = active ? `<span class="done-tag">✓ Walking in now</span>` : owned ? `<button class="suse" data-tier="${i}">Take these</button>`
           : i === sv.tiersOwned + 1 ? Agency.btn("tier:" + i, T.cost, T.need) : `<span class="need">🔒 Locked</span>`;
-        const head = T.excl && !TIERS[i - 1].excl ? `<div class="tr-sep">💎 Exclusive clients</div>` : "";
-        return `${head}<div class="tier ${active ? "on" : ""} ${owned ? "" : "locked"} ${T.excl ? "excl" : ""}"><span class="tr-ic">${T.icon}</span>
+        const avail = !owned && i === sv.tiersOwned + 1 && sv.level >= T.need;      // you can buy these now: it should look like it
+        return `<div class="tier ${active ? "on" : ""} ${owned ? "" : avail ? "avail" : "locked"} ${Agency.nw(i)}">${Agency.rib(i)}${avail ? `<span class="tr-new">✨ Unlocked</span>` : ""}<span class="tr-ic">${T.icon}</span>
           <div class="tr-txt"><b>${T.name}</b><small>About ${bigMoney(est)} a project · ${steps}${T.drain > 1 ? " · less patient" : ""}${T.picky ? " · picky" : ""}</small></div>
           <div class="tr-act">${act}</div></div>`;
       }).join("")}</div>`;
@@ -243,12 +372,34 @@ const Agency = {
         const on = Agency.has(id);
         let act = on ? `<span class="done-tag">✓ Running</span>` : Agency.btn("svc:" + id, S.cost, S.need);
         if (on && id === "lunch") act = `<button class="sv-tog ${sv.woltOff ? "" : "on"}" data-wolt><i></i>${sv.woltOff ? "Off" : "On"}</button>`;
-        return `<div class="sv2 ${on ? "owned" : ""}"><div class="sv-art"><span>${S.icon}</span></div><b>${S.name}</b><small>${S.desc}</small><div class="sv-act">${act}</div></div>`;
+        return `<div class="sv2 ${on ? "owned" : ""} ${Agency.nw(id)}">${Agency.rib(id)}<div class="sv-art"><span>${S.icon}</span></div><b>${S.name}</b><small>${S.desc}</small><div class="sv-act">${act}</div></div>`;
       };
-      body.innerHTML = `<div class="mg2 ${M ? "owned" : ""}"><div class="sv-art"><canvas class="mgr" width="32" height="32"></canvas></div>
+      const first = ["denibag", "midbag"];                  // chill spots: the cheapest way to keep your energy up
+      const chill = (() => {                                 // 🛋️ chill spots: same look as Mona and the sneakers, one bean bag per level
+        const n = first.filter((id) => Agency.has(id)).length, nxId = first[n], nx = nxId && SERVICES[nxId];
+        const names = { denibag: "Deni's bean bag", midbag: "Bean bag by the rhino" };
+        const st = first.map((id, k) => `<li class="${k < n ? "on" : k === n ? "nx" : ""}"><i>${k < n ? "✓" : k + 1}</i>${names[id]}</li>`).join("");
+        const pic = `assets/props/${n ? first[n - 1] : "denibag"}.png?v=2`, fk = nxId || "";
+        return `<div class="mg2 chill ${n ? "owned" : ""} ${fk ? Agency.nw(fk) : ""}">${fk ? Agency.rib(fk) : ""}<div class="sv-art"><img class="bagpic" src="${pic}" alt=""></div>
+          <div class="mg2-txt"><b>Chill spots <small>${n ? "rest here like on the couch" : "rest closer to your desk"}</small></b><ol class="mg2-steps">${st}</ol></div>
+          <div class="mg2-act">${UI.pips(n, first.length)}${nx ? Agency.btn("svc:" + nxId, nx.cost, nx.need) : `<span class="done-tag">✓ All yours</span>`}</div></div>`;
+      })();
+      const anyOn = Agency.has("anywhere"), AW = SERVICES.anywhere;    // 🛍️ eat anywhere: one step, same wide look
+      const anyCard = `<div class="mg2 anyw ${anyOn ? "owned" : ""} ${Agency.nw("anywhere")}">${Agency.rib("anywhere")}<div class="sv-art">${Shop.icon("takeout")}</div>
+          <div class="mg2-txt"><b>Eat anywhere <small>${anyOn ? "lunch comes to you" : "no trip to the kitchen"}</small></b><ol class="mg2-steps"><li class="${anyOn ? "on" : "nx"}"><i>${anyOn ? "✓" : 1}</i>Eat your Wolt lunch wherever you are</li></ol></div>
+          <div class="mg2-act">${UI.pips(anyOn ? 1 : 0, 1)}${anyOn ? `<span class="done-tag">✓ Yours</span>` : Agency.btn("svc:anywhere", AW.cost, AW.need)}</div></div>`;
+      body.innerHTML = `<div class="mg2 ${M ? "owned" : ""} ${Agency.nw("manager" + (M + 1))}">${Agency.rib("manager" + (M + 1))}<div class="sv-art"><canvas class="mgr" width="32" height="32"></canvas></div>
           <div class="mg2-txt"><b>${MANAGER_NAME} <small>your manager</small></b><ol class="mg2-steps">${steps}</ol></div>
           <div class="mg2-act">${UI.pips(M, ML)}${mn ? Agency.btn("manager", mn.cost, mn.need) : `<span class="done-tag">✓ Max level</span>`}</div></div>
-        <div class="sv2-grid">${Object.entries(SERVICES).map(([id, S]) => card(id, S)).join("")}</div>`;
+        ${chill}${anyCard}
+        ${(() => {                                // 👟 sneakers: same look as Mona, levels of walking speed
+          const L = sv.shoes || 0, nx = SHOES_LV[L + 1], SL2 = SHOES_LV.length - 1;
+          const st = SHOES_LV.slice(1).map((m, k) => `<li class="${k < L ? "on" : k === L ? "nx" : ""}"><i>${k < L ? "✓" : k + 1}</i>${m.text} +${Math.round(m.sp * 100)}%</li>`).join("");
+          return `<div class="mg2 shoes ${L ? "owned" : ""} ${Agency.nw("shoes")}">${Agency.rib("shoes")}<div class="sv-art"><span>👟</span></div>
+            <div class="mg2-txt"><b>Sneakers <small>${L ? `you walk ${Math.round(SHOES_LV[L].sp * 100)}% faster` : "walk faster"}</small></b><ol class="mg2-steps">${st}</ol></div>
+            <div class="mg2-act">${UI.pips(L, SL2)}${nx ? Agency.btn("shoes", nx.cost, nx.need) : `<span class="done-tag">✓ Max level</span>`}</div></div>`;
+        })()}
+        <div class="sv2-grid">${Object.entries(SERVICES).filter(([id]) => !first.includes(id) && id !== "anywhere").map(([id, S]) => card(id, S)).join("")}</div>`;
       const cv = body.querySelector(".mgr"), x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(G.img.mona, 8, 6, 32, 32, 0, 0, 32, 32);
       const tg = body.querySelector("[data-wolt]"); if (tg) tg.onclick = () => { Shop.woltToggle(); Agency.render(body); };
     }
@@ -269,10 +420,16 @@ const Agency = {
     } else if (kind === "manager") {
       const nx = MANAGER_LV[sv.manager + 1]; if (!nx || !pay(nx.cost)) return;
       sv.manager++; sfx("done"); toast(sv.manager === 1 ? `💼 You hired <b>${MANAGER_NAME}</b>! She'll greet clients for you.` : `💼 ${MANAGER_NAME} levelled up: ${nx.text.toLowerCase()}.`);
+    } else if (kind === "shoes") {
+      const nx = SHOES_LV[(sv.shoes || 0) + 1]; if (!nx || !pay(nx.cost)) return;
+      sv.shoes = (sv.shoes || 0) + 1; sfx("done"); toast(`👟 <b>${nx.text}</b> on! You walk ${Math.round(nx.sp * 100)}% faster.`);
     } else if (kind === "svc") {
       if (!pay(SERVICES[id].cost)) return;
       sv.services[id] = true; sfx("done"); toast(`${SERVICES[id].icon} <b>${SERVICES[id].name}</b> is active!`);
+      if (id === "midbag") Bags.block();
       if (id === "lunch") { sv.woltOff = false; Shop.renderDock(); }
+      if (id === "nona") { sv.cat = true; G.cat = G.cat || Shop.newCat(); }
+      if (id === "overtime") { setDayEnd(); updateHUD(); }
     }
     Prog.ev("buy"); saveProgress(); updateHUD(); Agency.open();
   },

@@ -9,29 +9,41 @@
 const BOOST = {
   pay:   { icon: "💰", word: "pay" },
   speed: { icon: "⚡", word: "faster work" },
-  flow:  { icon: "🚪", word: "more clients" },
+  flow:  { icon: "👥", word: "more clients" },
   calm:  { icon: "☕", word: "client patience" },
   xp:    { icon: "⭐", word: "XP" },
-  cash:  { icon: "💵", word: "a minute" },
+  cash:  { icon: "💵", word: "a minute" },             // real minutes, and more every day you've played (cashDay)
   vip:   { icon: "👑", word: "more VIPs" },
+  walk:  { icon: "👟", word: "walk speed" },
+  tire:  { icon: "⚡", word: "Tire", slow: true },          // these three: the bar drains that much slower
+  thirst: { icon: "💧", word: "Thirst", slow: true },
+  hunger: { icon: "🍔", word: "Hunger", slow: true },
 };
 const bigMoney = (n) => n >= 1e6 ? "$" + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, "") + "M" : n >= 1e5 ? "$" + Math.round(n / 1e3) + "k" : money(n);
-const boostText = (k, v) => k === "cash" ? `💵 +${money(v)} a minute` : `${BOOST[k].icon} +${Math.round(v * 100)}% ${BOOST[k].word}`;
+const cashDay = () => 1 + 0.15 * Math.max(0, ((G.save && G.save.day) || 1) - 1);          // money-per-minute grows with the day
+const boostText = (k, v) => k === "cash" ? `💵 +${bigMoney(Math.round(v * cashDay()))} a minute` : BOOST[k].slow ? `${BOOST[k].icon} ${BOOST[k].word} ${Math.round(v * 100)}% slower` : `${BOOST[k].icon} +${Math.round(v * 100)}% ${BOOST[k].word}`;
 
 // ---------------------------------------------------------------- Luxe decor: k = what it boosts, v = how much per level
 const LUXE = [
   { id: "popcorn",   name: "Popcorn Machine",  price: 2000,    k: "xp",    v: 0.1 },
   { id: "espresso",  name: "Espresso Bar",     price: 4000,    k: "calm",  v: 0.1 },
-  { id: "moneytree", name: "Money Tree",       price: 7500,    k: "cash",  v: 4 },
+  { id: "moneytree", name: "Money Tree",       price: 7500,    k: "cash",  v: 40 },
+  { id: "jukebox",   name: "Neon Jukebox",     price: 9000,    k: "calm",  v: 0.08 },
   { id: "massage",   name: "Massage Chair",    price: 12000,   k: "speed", v: 0.08 },
   { id: "server",    name: "Server Rack",      price: 20000,   k: "speed", v: 0.1 },
+  { id: "aquarium",  name: "Reef Aquarium",    price: 25000,   k: "calm",  v: 0.1 },
   { id: "koi",       name: "Koi Pond",         price: 35000,   k: "flow",  v: 0.08, flat: true },
+  { id: "arcade",    name: "Golden Arcade",    price: 45000,   k: "xp",    v: 0.12 },
   { id: "statue",    name: "Golden Nona",      price: 60000,   k: "pay",   v: 0.05 },
-  { id: "atm",       name: "Gold ATM",         price: 100000,  k: "cash",  v: 25 },
+  { id: "atm",       name: "Gold ATM",         price: 100000,  k: "cash",  v: 250 },
+  { id: "champagne", name: "Champagne Tower",  price: 130000,  k: "vip",   v: 0.2 },
   { id: "robot",     name: "Robo Intern",      price: 175000,  k: "speed", v: 0.15 },
+  { id: "vault",     name: "Gold Vault",       price: 250000,  k: "cash",  v: 500 },
   { id: "rope",      name: "Velvet Rope",      price: 300000,  k: "vip",   v: 0.3 },
   { id: "piano",     name: "Grand Piano",      price: 500000,  k: "pay",   v: 0.08 },
+  { id: "jet",       name: "Private Jet",      price: 700000,  k: "flow",  v: 0.1 },
   { id: "fountain",  name: "Diamond Fountain", price: 900000,  k: "flow",  v: 0.12 },
+  { id: "diamond",   name: "The Big Diamond",  price: 1400000, k: "pay",   v: 0.1 },
   { id: "throne",    name: "Golden Throne",    price: 2000000, k: "pay",   v: 0.15 },
 ];
 const LUXE_MAX = 5;
@@ -39,12 +51,12 @@ const LUXE_MAX = 5;
 // ---------------------------------------------------------------- desk setups: every teammate's own desk, raises the pay on their tasks
 const SETUPS = [
   { name: "Starter desk",      icon: "🪑", cost: 0,       pay: 0 },
-  { name: "Comfy Chair",       icon: "💺", cost: 800,     pay: 0.05, glow: "#3aa0ff" },
-  { name: "Extra Monitor",     icon: "🖥️", cost: 3000,    pay: 0.10, glow: "#25cf74" },
-  { name: "Beast PC",          icon: "💻", cost: 10000,   pay: 0.16, glow: "#a35cff" },
-  { name: "RGB Battlestation", icon: "🌈", cost: 35000,   pay: 0.22, glow: "rgb" },
-  { name: "Gold Setup",        icon: "🥇", cost: 100000,  pay: 0.30, glow: "#ffb400" },
-  { name: "Diamond Setup",     icon: "💎", cost: 300000,  pay: 0.40, glow: "#2fd3ff" },
+  { name: "Comfy Chair",       icon: "💺", cost: 800,     pay: 0.08, glow: "#3aa0ff" },
+  { name: "Extra Monitor",     icon: "🖥️", cost: 3000,    pay: 0.14, glow: "#25cf74" },
+  { name: "Beast PC",          icon: "💻", cost: 10000,   pay: 0.20, glow: "#a35cff" },
+  { name: "RGB Battlestation", icon: "🌈", cost: 35000,   pay: 0.27, glow: "rgb" },
+  { name: "Gold Setup",        icon: "🥇", cost: 100000,  pay: 0.35, glow: "#ffb400" },
+  { name: "Diamond Setup",     icon: "💎", cost: 300000,  pay: 0.45, glow: "#2fd3ff" },
 ];
 // where each desk's upgrades go on the map: chair area, extra monitor [x, bottom], PC tower [x, bottom], light strip [x0,y0,x1,y1]
 const DESK_FX = {
@@ -203,30 +215,14 @@ const FLOOR_FX = {
     const a = ih(SL[0], SL[1], 8) * 6.28, g = (Math.cos(a) * SL[2] / 176 + Math.sin(a) * SL[3] / 120) * 0.5 + 0.5;
     put(o, [30, 22, 42], 0.82 + 0.3 * g + 0.12 * (fbm(x, y, 80, 9) - 0.5));
   },
-  blackdiamond(x, y, o) {                  // Nero marble laid on the diagonal: deep black, crisp white veins, and where four slabs
-    const S = 124, u = (x + y) * 0.70711, v = (x - y) * 0.70711 + 4096;     // meet, a cut diamond set in platinum
-    const ru = Math.round(u / S) * S, rv = Math.round(v / S) * S;
-    const cx = (ru + rv - 4096) * 0.70711, cy = (ru - rv + 4096) * 0.70711, dx = x - cx, dy = y - cy, ax = Math.abs(dx), ay = Math.abs(dy);
-    if (ax <= 12 && ay <= 12) {                                           // the stud: a faceted gem in a platinum setting
-      if (ax >= 11 || ay >= 11) { o[0] = 52; o[1] = 52; o[2] = 62; return; }
-      if (ax >= 9 || ay >= 9) { put(o, [196, 200, 214], dy < 0 || dx < 0 ? 1.1 : 0.78); return; }
-      if (ax <= 3 && ay <= 3) { put(o, [246, 250, 255], ih(ru, rv, 30) > 0.5 && dx === -2 && dy === -2 ? 1.1 : 1); return; }
-      const top = dy < 0 && ay >= ax, bot = dy > 0 && ay >= ax, left = dx < 0 && ax > ay;
-      const c = top ? [226, 238, 255] : left ? [176, 196, 232] : bot ? [92, 104, 150] : [132, 146, 196];
-      put(o, c, ax === ay ? 0.86 : 1); return;
-    }
-    const cu = Math.floor(u / S), cv = Math.floor(v / S), lu = u - cu * S, lv = v - cv * S, d = Math.min(lu, S - lu, lv, S - lv);
-    if (d < 1) { o[0] = 150; o[1] = 152; o[2] = 166; return; }          // platinum joint
-    if (d < 2) { o[0] = 6; o[1] = 6; o[2] = 9; return; }
-    const sd = 1 + (ih(cu, cv, 21) * 900 | 0);
-    put(o, [21, 21, 26], 0.9 + 0.16 * vn(x, y, 80, 80, sd + 3) + 0.08 * ih(cu, cv, 22));
-    const t = (x * 0.55 - y * 0.85) * 0.017 + 2.4 * fbm(x, y, 150, sd), fade = vn(x, y, 140, 140, sd + 11);   // veins come and go
-    const v1 = Math.abs(Math.sin(t)), v2 = Math.abs(Math.sin(t * 3.3 + 3 * fbm(x, y, 50, sd + 5)));
-    if (v1 < 0.028) mix(o, [214, 214, 226], (0.25 + 0.55 * fade) * (1 - v1 / 0.028));
-    else if (v1 < 0.07) mix(o, [70, 70, 82], 0.5 * (1 - v1 / 0.07));
-    else if (v2 < 0.022 && vn(x, y, 100, 100, sd + 9) > 0.5) mix(o, [150, 150, 164], 0.55 * (1 - v2 / 0.022));
-    const g = lu / S; if (g > 0.14 && g < 0.36) mix(o, [96, 100, 120], 0.12 * Math.sin((g - 0.14) / 0.22 * Math.PI));   // the polish
-    if (d < 3) mix(o, [120, 124, 140], 0.25);
+  blackdiamond(x, y, o) {                  // calm, deep black stone: big quiet slabs, soft grey clouds, a little diamond dust
+    slab(x, y, 208, 152, SL);
+    const t = ih(SL[0], SL[1], 21), sd = 1 + (t * 900 | 0);
+    if (SL[2] < 1 || SL[3] < 1) { o[0] = 12; o[1] = 12; o[2] = 15; return; }               // a hairline joint, barely there
+    put(o, [27, 27, 32], 0.94 + 0.08 * t + 0.1 * (fbm(x, y, 140, sd) - 0.5));
+    const c = fbm(x * 0.8 + y * 0.3, y, 90, sd + 4); if (c > 0.6) mix(o, [64, 64, 74], Math.min(0.35, (c - 0.6) * 1.2));   // soft clouds
+    if (SL[3] < 3 || SL[2] < 3) mix(o, [52, 52, 60], 0.3);                                   // a soft polished edge
+    const f = ih(x, y, 12); if (f > 0.9993) mix(o, [230, 236, 255], 0.75); else if (f > 0.998) mix(o, [120, 124, 140], 0.4);
   },
   carpet(x, y, o) {                        // wall-to-wall plum velvet: soft pile, a faint woven lattice that wanders
     put(o, [64, 34, 86], 0.86 + 0.22 * fbm(x, y, 120, 13) + 0.07 * (ih(x, y >> 1, 14) - 0.5));
@@ -322,14 +318,23 @@ const Boost = {
     const sv = G.save; if (!sv) return 0;
     let v = 0;
     for (const o of sv.decor || []) { const L = Luxe.def(o.id); if (L && L.k === k) v += L.v * Luxe.lv(o.id); }
+    if (typeof DECOR_FX !== "undefined") for (const id of new Set((sv.decor || []).map((o) => o.id))) { const f = DECOR_FX[id]; if (f && f[0] === k) v += f[1]; }
     for (const kind of ["floor", "wall", "desk"]) { const s = Office.def(kind, (sv.style || {})[kind]); if (s && s.boost && s.boost[0] === k) v += s.boost[1]; }
     for (let i = 1; i <= (sv.manager || 0); i++) { const m = MANAGER_LV[i]; if (m && m.k === k) v += m.v; }
     for (const [id, S] of Object.entries(SERVICES)) if (S.k === k && sv.services && sv.services[id]) v += S.v;
+    if (typeof WR_PERK !== "undefined" && sv.wear) { const look = sv.wear[sv.char] || {}; for (const [slot, id] of Object.entries(look)) { const p = WR_PERK[`${slot}:${id}`]; if (p && p[0] === k) v += p[1]; } }
     const bf = (G.today && G.today.buff) || {};                       // today's extras from Zeko's
     for (const x of SNACKS) if (x.buff && x.buff[0] === k && bf[x.id]) v += x.buff[1];
     return v;
   },
   mult(k) { return 1 + Boost.sum(k); },
+  // a bonus that can't do anything yet: "faster work" only helps teammates on auto-work (Lv 5), "more VIPs" needs VIPs.
+  // Returns why it's locked, or "" when it would work.
+  useless(k) {
+    if (k === "speed" && !TEAM_ORDER.some((n) => Agency.lv(n) >= 5)) return "🔒 Needs a Lv 5 teammate";
+    if (k === "vip" && !Prog.unlocked("vip")) return `🔒 VIPs come at Level ${Prog.levelOf("vip")}`;
+    return "";
+  },
   pills() {                            // what all your stuff adds up to, as small pills
     return Object.keys(BOOST).map((k) => [k, Boost.sum(k)]).filter(([, v]) => v > 0).map(([k, v]) => `<i class="bpill">${boostText(k, v)}</i>`).join("");
   },
@@ -338,11 +343,11 @@ const Boost = {
 const Luxe = {
   size: {},
   async load(jobs) {
-    Luxe.size = await (await fetch("assets/shop/luxe.json?v=1")).json();
+    Luxe.size = await (await fetch("assets/shop/luxe.json?v=3")).json();
     for (const L of LUXE) {
       const [w, h] = Luxe.size[L.id] || [60, 60];
       Object.assign(L, { day: 1, w, h, luxe: true, flat: !!L.flat });
-      jobs.push(loadImg(`assets/shop/luxe/${L.id}.png?v=1`).then((i) => { Shop.img[L.id] = i; }));
+      jobs.push(loadImg(`assets/shop/luxe/${L.id}.png?v=3`).then((i) => { Shop.img[L.id] = i; }));
     }
   },
   def(id) { return LUXE.find((x) => x.id === id); },
@@ -360,6 +365,10 @@ const Luxe = {
     if (!sv.darkLuxe) {                // the dark premium styles: point at them once
       sv.darkLuxe = true;
       if (!fresh) for (const k of ["floor:blackmarble", "floor:obsidian", "wall:midvelvet", "wall:noir", "desk:redcarbon", "desk:purplecarbon"]) Fresh.add("office:" + k);
+    }
+    if (!sv.luxe2) {                   // seven more luxe pieces (v79): mark them new once
+      sv.luxe2 = true;
+      if (!fresh) for (const k of ["jukebox", "aquarium", "arcade", "champagne", "vault", "jet", "diamond"]) Fresh.add("office:luxe:" + k);
     }
     if (!sv.luxeSeen) {                // an older save, the first time: point at everything new
       sv.luxeSeen = true; if (fresh) return;
@@ -379,7 +388,7 @@ const Luxe = {
   // ---------------------------------------------------------------- 💵 money that comes in by itself
   tick(dt) {
     const c = Boost.sum("cash"); if (!c) return;
-    Luxe.acc = (Luxe.acc || 0) + c * dt * MIN_PER_SEC; Luxe.clock = (Luxe.clock || 0) + dt;
+    Luxe.acc = (Luxe.acc || 0) + c * cashDay() * dt / 60; Luxe.clock = (Luxe.clock || 0) + dt;      // per REAL minute
     if (Luxe.acc >= 1) { const n = Math.floor(Luxe.acc); Luxe.acc -= n; G.save.money += n; Luxe.pend = (Luxe.pend || 0) + n; }
     if (Luxe.clock >= 5 && Luxe.pend) {
       Luxe.clock = 0; updateHUD();
@@ -505,26 +514,29 @@ const Luxe = {
   // ---------------------------------------------------------------- Decor → 💎 Luxe
   renderTab(body) {
     const sv = G.save, isNew = (id) => Fresh.has(`office:luxe:${id}`);
-    const cards = [...LUXE].sort((a, b) => (Luxe.lv(a.id) ? 0 : 1) - (Luxe.lv(b.id) ? 0 : 1)).map((L) => {
+    const top = (L) => Luxe.lv(L.id) && !Shop.hold.has(L.id) ? 0 : 1;
+    const cards = [...LUXE].sort((a, b) => top(a) - top(b)).map((L) => {
       const n = Luxe.lv(L.id), inBag = (sv.decorBag[L.id] || 0) > 0, on = Luxe.placed(L.id);
       const stars = n ? `<span class="lx-stars">${"★".repeat(n)}${"☆".repeat(LUXE_MAX - n)}</span>` : "";
-      const line = `<span class="lx-boost">${boostText(L.k, L.v * Math.max(1, n))}</span>${stars}${n && !on ? `<span class="lx-off">Place it to turn it on</span>` : ""}`;
+      const line = `<span class="lx-boost">${boostText(L.k, L.v * Math.max(1, n))}</span>${n ? stars : ""}`;
       let act;
       if (!n) act = `<button class="sbuy" data-lbuy="${L.id}" ${sv.money < L.price ? "disabled" : ""}>${bigMoney(L.price)}</button>`;
       else {
         const up = n < LUXE_MAX ? `<button class="sbuy" data-lup="${L.id}" ${sv.money < Luxe.upCost(L.id) ? "disabled" : ""}>⬆ ${bigMoney(Luxe.upCost(L.id))}</button>` : `<span class="done-tag">✓ Max</span>`;
-        act = (inBag ? `<button class="suse" data-place="${L.id}">Place</button>` : "") + up;
+        act = (inBag ? `<button class="suse" data-place="${L.id}" title="Place it to turn it on">Place</button>` : "") + up;
       }
-      return Shop.card({ img: Shop.img[L.id].src, name: L.name, line, act, count: 0, cls: "lx " + (n ? "owned" : ""), fresh: isNew(L.id) });
+      const why = !n && L.id !== "massage" ? Boost.useless(L.k) : "";
+      return Shop.card({ img: Shop.img[L.id].src, name: L.name, line, act, count: 0, cls: "lx " + (n ? "owned mine" : ""), fresh: isNew(L.id) && !why, locked: !!why, lockText: why });
     });
     const pills = Boost.pills();
-    body.innerHTML = `<div class="hintline lx-head"><span>${pills || "Big spends. Real bonuses. Upgrade each one 5 times."}</span></div><div class="c2-grid">${cards.join("")}</div>`;
+    body.innerHTML = `${pills ? `<div class="hintline lx-head"><span>${pills}</span></div>` : ""}<div class="c2-grid">${cards.join("")}</div>`;
     body.querySelectorAll("[data-lbuy]").forEach((b) => b.onclick = () => Luxe.buy(b.dataset.lbuy));
     body.querySelectorAll("[data-lup]").forEach((b) => b.onclick = () => Luxe.upgrade(b.dataset.lup));
   },
   buy(id) {
+    if (!Luxe.lv(id)) Shop.hold.add(id);
     const sv = G.save, L = Luxe.def(id);
-    if (Luxe.lv(id) || sv.money < L.price) return;
+    if (Luxe.lv(id) || sv.money < L.price || (id !== "massage" && Boost.useless(L.k))) return;
     sv.money -= L.price; sv.luxe[id] = 1; sv.decorBag[id] = 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
     toast(`💎 <b>${L.name}</b> is yours! Place it to get ${boostText(L.k, L.v)}.`);
     Shop.close(); Shop.startPlacing(id);
@@ -541,11 +553,10 @@ const Luxe = {
   renderDesks(body) {
     body.innerHTML = `<div class="tm2-grid">${TEAM_ORDER.map((n) => {
       const L = Luxe.setup(n), cur = SETUPS[L], nx = SETUPS[L + 1];
-      return `<div class="tm2 ds ${nx ? "" : "maxed"}"><img src="${portraitURL(n)}" alt=""><b>${n}</b>
-        <span class="ds-now">${cur.icon} ${cur.name}</span>
-        <small>${cur.pay ? `💰 +${Math.round(cur.pay * 100)}% on their tasks` : "No bonus yet"}</small>
-        ${nx ? `<small class="ds-next">Next: ${nx.icon} ${nx.name} · +${Math.round(nx.pay * 100)}%</small>
-          <button class="sbuy" data-setup="${n}" ${G.save.money < nx.cost ? "disabled" : ""}>${bigMoney(nx.cost)}</button>` : `<span class="done-tag">✓ Best desk</span>`}</div>`;
+      return `<div class="tm2 ds ${nx ? "" : "maxed"} ${Agency.nw("all")}">${Agency.rib("all")}<img src="${portraitURL(n)}" alt=""><b>${n}</b>
+        ${UI.pips(L, SETUPS.length - 1)}<span class="ds-now">${cur.icon} ${cur.name}${cur.pay ? ` · +${Math.round(cur.pay * 100)}%` : ""}</span>
+        <small class="nx-line">${nx ? `Next desk<b>${nx.icon} +${Math.round(nx.pay * 100)}% task pay</b>` : `<b>💰 +${Math.round(cur.pay * 100)}% task pay</b>`}</small>
+        ${nx ? `<button class="sbuy" data-setup="${n}" ${G.save.money < nx.cost ? "disabled" : ""}>${bigMoney(nx.cost)}</button>` : `<span class="done-tag">✓ Best desk</span>`}</div>`;
     }).join("")}</div>`;
     body.querySelectorAll("[data-setup]").forEach((b) => b.onclick = () => Luxe.buySetup(b.dataset.setup));
   },
@@ -569,3 +580,106 @@ const Luxe = {
     Agency.open();
   },
 };
+
+// ---------------------------------------------------------------- luxe pieces you can use. Walk close: a card shows what it does and its level.
+// Press E: sit on it, grab something, shake it… Things that give you something work a few times a day.
+const LUXE_PLAY = {
+  popcorn:   { label: "Grab some popcorn 🍿", per: 3, go: (o) => { const h0 = G.hunger; G.hunger = Math.max(G.hunger, Math.min(SNACK_CAP, G.hunger + 12)); return G.hunger > h0 ? `🍿 +${Math.round(G.hunger - h0)} 🍔` : "🍿 nom"; } },
+  espresso:  { label: "Pull an espresso ☕", per: 3, go: () => { const e0 = G.energy; G.energy = Math.min(100, G.energy + 20); return `☕ +${Math.round(G.energy - e0)} ⚡`; } },
+  moneytree: { label: "Shake the Money Tree 🌳", per: 1, go: (o) => { const n = Math.max(1, Math.round(Luxe.perMin("moneytree") * 3)); G.save.money += n; Luxe.rain(o, "💵"); return `💵 +${bigMoney(n)}`; } },
+  massage:   { label: "Sit in the massage chair 💆", sit: 2, line: "💆 Ahhh… recharging twice as fast." },
+  server:    { label: "Check the servers 🖥️", go: () => { say(pick(["🖥️ All systems green. The team flies.", "🖥️ 99.99% uptime. Nice.", "🖥️ The fans hum a little song.", "🖥️ Someone named a server 'Nona'. Fair."])); return null; } },
+  koi:       { label: "Feed the koi 🐟", per: 1, go: (o) => { Prog.addXP(15); Luxe.rain(o, "💖"); return "🐟 +15 XP"; } },
+  statue:    { label: "Rub Golden Nona for luck ✨", per: 1, go: (o) => { Prog.addXP(10); Luxe.rain(o, "✨"); say("✨ Golden Nona: …meow."); return "✨ +10 XP"; } },
+  atm:       { label: "Use the Gold ATM 💳", per: 1, go: (o) => { const n = Math.max(1, Math.round(Luxe.perMin("atm") * 3)); G.save.money += n; Luxe.rain(o, "💰"); return `💳 +${bigMoney(n)}`; } },
+  robot:     { label: "Chat with Robo Intern 🤖", go: () => { say(pick(["🤖 BEEP. Coffee levels: critical.", "🤖 I have made 0 mistakes today. 1. 2.", "🤖 Running at full speed, boss.", "🤖 Please rate me 5 stars."])); return null; } },
+  rope:      { label: "Step into the VIP area 👑", go: () => { say(pick(["👑 VIPs only. You qualify.", "👑 The rope approves of you.", "👑 Red carpet energy."])); return null; } },
+  piano:     { label: "Play the piano 🎹", go: (o) => { Luxe.melody(); Luxe.rain(o, "🎵"); say("🎹 The whole office stops to listen."); return null; } },
+  fountain:  { label: "Toss a coin & make a wish 🪙", per: 1, go: (o) => {
+    Luxe.rain(o, "💎"); const r = Math.floor(Math.random() * 3);
+    if (r === 0) { Prog.addXP(25); return "🌠 Wish: +25 XP"; }
+    if (r === 1) { G.energy = 100; return "🌠 Wish: full energy ⚡"; }
+    const n = Math.max(50, Math.round(Boost.sum("cash") * cashDay() * 2) || Math.round(80 * cashDay())); G.save.money += n; return `🌠 Wish: +${bigMoney(n)}`; } },
+  throne:    { label: "Sit on the throne 👑", sit: 1, line: "👑 Ruling the office from here." },
+  jukebox:   { label: "Play a song 🎶", per: 3, go: (o) => { Luxe.melody(); Luxe.rain(o, "🎵"); const e0 = G.energy; G.energy = Math.min(100, G.energy + 10); return `🎶 +${Math.round(G.energy - e0)} ⚡`; } },
+  aquarium:  { label: "Watch the fish 🐠", per: 2, go: (o) => { Luxe.rain(o, "🫧"); const e0 = G.energy; G.energy = Math.min(100, G.energy + 15); return `🐠 So calm… +${Math.round(G.energy - e0)} ⚡`; } },
+  arcade:    { label: "Play a round 🕹️", per: 2, go: (o) => { const n = 8 + Math.floor(Math.random() * 13); Prog.addXP(n); Luxe.rain(o, "⭐"); return n >= 17 ? `🕹️ HIGH SCORE! +${n} XP` : `🕹️ +${n} XP`; } },
+  champagne: { label: "Pour a glass 🥂", per: 1, go: (o) => { G.energy = 100; Luxe.rain(o, "🥂"); say("🥂 Cheers to the team!"); return "🥂 Full energy ⚡"; } },
+  vault:     { label: "Open the vault 🔐", per: 1, go: (o) => { const n = Math.max(1, Math.round(Luxe.perMin("vault") * 4)); G.save.money += n; Luxe.rain(o, "🪙"); return `🔐 +${bigMoney(n)}`; } },
+  jet:       { label: "Plan a trip ✈️", go: () => { say(pick(["✈️ Next stop: client meeting in Dubai.", "✈️ Fuelled up and ready, boss.", "✈️ First class only. Obviously.", "✈️ Nona has her own seat."])); return null; } },
+  diamond:   { label: "Admire the diamond 💎", per: 1, go: (o) => { Prog.addXP(40); Luxe.rain(o, "💎"); return "💎 +40 XP"; } },
+};
+Object.assign(Luxe, {
+  perMin(id) { const L = Luxe.def(id); return L ? L.v * Luxe.lv(id) * cashDay() : 0; },
+  usesLeft(id) { const P = LUXE_PLAY[id]; if (!P || !P.per) return Infinity; const u = (G.today.lux || {})[id] || 0; return P.per - u; },
+  // the seat cushion (hip line) and the two armrests, as fractions of the piece's picture
+  SEATS: { massage: { hip: 0.571, arms: [[0, 0.283], [0.717, 1]], ay: [0.357, 0.857] },
+           throne:  { hip: 0.638, arms: [[0, 0.283], [0.717, 1]], ay: [0.483, 0.776] } },
+  seat(o) {                                       // where your hips go on a chair-like piece
+    const d = Shop.decorDef(o.id), k = (Luxe.SEATS[o.id] || Luxe.SEATS.massage).hip; return { x: o.x, y: o.y - Math.round(d.h * (1 - k)) };
+  },
+  playables(list) {
+    for (const o of G.save.decor || []) {
+      const P = LUXE_PLAY[o.id]; if (!P || !Luxe.lv(o.id)) continue;
+      const left = Luxe.usesLeft(o.id);
+      list.push({ x: o.x, y: o.y + 10, r: 125, prio: 60, kind: "shop:luxe", o, label: left > 0 ? P.label : `${Luxe.def(o.id).name}: back tomorrow` });
+    }
+  },
+  play(o) {
+    const P = LUXE_PLAY[o.id]; if (!P) return;
+    if (P.sit) { G.sitting = { where: "luxe", o, recharge: true, fast: P.sit }; G.keys = {}; G.guide = null; sfx("ok"); say(P.line); return; }
+    if (Luxe.usesLeft(o.id) <= 0) { sfx("pop"); return say("⏳ That's it for today. Come back tomorrow!"); }
+    if (P.per) { G.today.lux = G.today.lux || {}; G.today.lux[o.id] = (G.today.lux[o.id] || 0) + 1; }
+    sfx("coin"); const txt = P.go(o);
+    if (txt) floatText(G.player.x, G.player.y - 210, txt);
+    saveProgress(); updateHUD();
+  },
+  rain(o, ic) {                                   // a little burst of icons over the piece
+    const d = Shop.decorDef(o.id);
+    for (let i = 0; i < 5; i++) setTimeout(() => floatText(o.x + (Math.random() - 0.5) * d.w * 0.8, o.y - d.h * (0.5 + Math.random() * 0.4), ic), i * 90);
+  },
+  melody() {
+    if (UI.muted) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      [523, 659, 784, 1047, 784, 880, 1047].forEach((f, i) => {
+        const os = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + i * 0.16;
+        os.type = "triangle"; os.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+        os.connect(g); g.connect(AC.destination); os.start(t0); os.stop(t0 + 0.45);
+      });
+    } catch (e) { /* no sound */ }
+  },
+  drawSitter(ls, t) {                             // you, sitting on the piece (a little buzz on the massage chair)
+    const { s, ox, oy } = view, q = Luxe.seat(ls.o), im = G.img[G.save.char], HIP = 52;      // facing you, hips on the cushion, legs over the front
+    const jit = ls.o.id === "massage" ? Math.round(Math.sin(t * 38) * 1.5) : 0, bob = Math.floor(t * 1.5) % 2;
+    ctx.drawImage(im, 0, 0, FW, FH, ox + (q.x - 24 * S + jit) * s, oy + (q.y - HIP * S + bob) * s, FW * S * s, FH * S * s);
+    const d = Shop.decorDef(ls.o.id), ci = Shop.cut(ls.o), P = Luxe.SEATS[ls.o.id] || Luxe.SEATS.massage;      // the armrests go over your sides
+    const y0 = Math.floor(ci.height * P.ay[0]), y1 = Math.ceil(ci.height * P.ay[1]);
+    for (const [a, b] of P.arms) {
+      const x0 = Math.floor(ci.width * a), x1 = Math.ceil(ci.width * b), kx = d.w / ci.width, ky = d.h / ci.height;
+      ctx.drawImage(ci, x0, y0, x1 - x0, y1 - y0, ox + (ls.o.x - d.w / 2 + x0 * kx) * s, oy + (ls.o.y - d.h + y0 * ky) * s, (x1 - x0) * kx * s, (y1 - y0) * ky * s);
+    }
+    if (ls.o.id === "throne") { ctx.font = `${30 * s}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("👑", ox + q.x * s, oy + (q.y - (HIP - 4) * S - 6 + Math.sin(t * 3) * 3) * s); }
+  },
+  drawInfo(o, d, t) {                             // the fancy card: name, level stars, what it does
+    if (G.state !== "play" || G.placing || G.modal) return;
+    const p = G.player, sitting = G.sitting && G.sitting.o === o, L = Luxe.def(o.id), n = Luxe.lv(o.id); if (!L) return;
+    const dist = Math.hypot(p.x - o.x, p.y - o.y);
+    for (const q of G.save.decor) if (q !== o && Luxe.def(q.id) && Math.hypot(p.x - q.x, p.y - q.y) < dist) return;     // only the closest one talks
+    const a = sitting ? 0 : Math.max(0, Math.min(1, (300 - dist) / 90)); if (a <= 0) return;
+    const { s, ox, oy } = view, W = 260, H = 84, X = o.x - W / 2, Y = o.y - d.h - H - 16 + Math.sin(t * 2.2) * 3;
+    ctx.save(); ctx.globalAlpha = a;
+    const gr = ctx.createLinearGradient(0, oy + Y * s, 0, oy + (Y + H) * s); gr.addColorStop(0, "#3b2a55"); gr.addColorStop(1, "#1d1526");
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.roundRect(ox + X * s, oy + (Y + 5) * s, W * s, H * s, 14 * s); ctx.fill();
+    ctx.fillStyle = gr; ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.roundRect(ox + X * s, oy + Y * s, W * s, H * s, 14 * s); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox + (o.x - 10) * s, oy + (Y + H) * s); ctx.lineTo(ox + o.x * s, oy + (Y + H + 10) * s); ctx.lineTo(ox + (o.x + 10) * s, oy + (Y + H) * s); ctx.fillStyle = "#1d1526"; ctx.fill(); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd23f"; ctx.font = `700 ${19 * s}px 'Pixelify Sans', sans-serif`; ctx.fillText(L.name, ox + o.x * s, oy + (Y + 20) * s);
+    const st = "★".repeat(n) + "☆".repeat(LUXE_MAX - n);
+    ctx.font = `${17 * s}px sans-serif`; ctx.fillStyle = "#ffe48a"; ctx.fillText(st, ox + o.x * s, oy + (Y + 42) * s);
+    ctx.font = `700 ${15 * s}px 'Pixelify Sans', sans-serif`; ctx.fillStyle = "#fff"; ctx.fillText(boostText(L.k, L.v * Math.max(1, n)), ox + o.x * s, oy + (Y + 65) * s);
+    // a slow glint across the card
+    const g = ((t * 0.35) % 1.6) - 0.3; if (g > 0 && g < 1) { ctx.globalAlpha = a * 0.25; ctx.fillStyle = "#fff"; ctx.beginPath(); const gx = ox + (X + g * W) * s; ctx.moveTo(gx, oy + Y * s); ctx.lineTo(gx + 18 * s, oy + Y * s); ctx.lineTo(gx - 6 * s, oy + (Y + H) * s); ctx.lineTo(gx - 24 * s, oy + (Y + H) * s); ctx.fill(); }
+    ctx.restore();
+  },
+});

@@ -1,7 +1,10 @@
-// Office Days — the seven role mini-games (easy, cozy versions). Each resolves with a score from 0 to 1.
+// Office Days — the role mini-games. Each game has a few variants (new ones unlock on later days), and every one of them
+// gets tougher as the days go by (see mgHard). Each resolves with a score from 0 to 1.
 "use strict";
 
 const MG = {};
+// how hard today is: 0 (days 1-4, as easy as ever), 1 (5-9), 2 (10-15), 3 (16+)
+function mgHard() { const d = (G.save && G.save.day) || 1; return d >= 16 ? 3 : d >= 10 ? 2 : d >= 5 ? 1 : 0; }
 
 // ------------------------------------------------------------------ shared frame (header, timer, hint)
 function mgFrame(game, ctx, { ins, seconds }) {
@@ -38,6 +41,8 @@ const VARIANT_TITLE = {
   "chat:replies": "💬 Quick Replies", "chat:words": "🔎 Word Catcher", "brand:paint": "🎨 Paint the Logo",
   "video:steady": "🎬 Beat Cut", "video:tricky": "🎬 Beat Cut", "plan:normal": "🗂️ Icon Match", "spot:normal": "🔍 Spot the Difference",
   "code:builder": "🧱 Block Stack", "code:squash": "🐛 Bug Squash", "post:normal": "📱 Photo Pick",
+  "chat:memory": "🧠 Remember the Brief", "brand:puzzle": "🧩 Logo Puzzle", "video:order": "🎞️ Scene Order", "plan:fit": "📅 Sprint Fit",
+  "spot:pixel": "🔬 Pixel Check", "code:pairs": "🃏 Match the Pairs", "post:hashtags": "🫧 Hashtag Pop",
 };
 const titleOf = (game, ctx) => VARIANT_TITLE[`${game}:${ctx.variant}`] || `${GAMES[game].icon} ${GAMES[game].title}`;
 const glow = (el) => { if (!el) return; el.classList.remove("glow"); void el.offsetWidth; el.classList.add("glow"); };
@@ -59,41 +64,59 @@ function mgResult(score, ctx) {
 }
 
 // ------------------------------------------------------------------ variants, tutorials, previews
+// [variant, first day it can show up, how often it comes up]
 const VARIANTS = {
-  chat: [["replies", 0.65], ["words", 1]], brand: [["paint", 1]], video: [["steady", 0.75], ["tricky", 1]],
-  plan: [["normal", 1]], spot: [["normal", 1]], code: [["builder", 0.55], ["squash", 1]], post: [["normal", 1]],
+  chat:  [["replies", 1, 0.65], ["words", 1, 0.35], ["memory", 4, 0.8]],
+  brand: [["paint", 1, 1], ["puzzle", 3, 1]],
+  video: [["steady", 1, 0.75], ["tricky", 1, 0.25], ["order", 4, 0.8]],
+  plan:  [["normal", 1, 1], ["fit", 5, 1]],
+  spot:  [["normal", 1, 1], ["pixel", 3, 1]],
+  code:  [["builder", 1, 0.55], ["squash", 1, 0.45], ["pairs", 4, 0.8]],
+  post:  [["normal", 1, 1], ["hashtags", 3, 1]],
 };
+const LAST_VARIANT = {};                 // never the same variant twice in a row
 const HOWTO = {
   chat: {
-    replies: ["The client asks 3 simple questions.", "Pick the <b>friendliest</b> answer each time."],
+    replies: ["The client asks a few simple questions.", "Pick the <b>friendliest</b> answer each time."],
+    memory: ["The client's wishes flash for a few seconds.", "Then <b>pick them</b> from the list."],
     words: ["Read what the client says.", "Tap the 3 important words: the <b>style</b>, <b>who it's for</b> and <b>what they need</b>."],
   },
   brand: {
     paint: ["Copy the logo on the left.", "Click a <b>colour</b>, then click a part of your logo to paint it."],
+    puzzle: ["The logo got scrambled.", "<b>Click a tile</b> to turn it. Make the whole logo upright."],
   },
   video: {
     steady: ["White markers slide toward the <b>yellow line</b>.", "Press <b>SPACE</b> when one touches it."],
     tricky: ["White markers slide toward the <b>yellow line</b> — some come late.", "Press <b>SPACE</b> when one touches it."],
+    order: ["The film frames are mixed up.", "Click them <b>in story order</b>, first to last."],
   },
-  plan: { normal: ["Click a task, then click the person with the <b>same icon</b>."] },
-  spot: { normal: ["Click the <b>3 things</b> that look different on the right website."] },
+  plan: { normal: ["Click a task, then click the person with the <b>same icon</b>."], fit: ["Every developer has a day to fill.", "Click a task, then a row. Fill <b>every row exactly</b>."] },
+  spot: { normal: ["Click <b>everything</b> that looks different on the right website."], pixel: ["Compare the two pixel icons.", "Click the <b>wrong pixels</b> on the right."] },
   code: {
     builder: ["Click the blocks from top to bottom: <b>menu</b>, <b>big title</b>, <b>pictures</b>, <b>footer</b>."],
     squash: ["Bugs 🐛 pop up in the windows.", "<b>Click them</b> before they hide!"],
+    pairs: ["Flip two cards at a time.", "Find all the <b>matching pairs</b>."],
   },
-  post: { normal: ["Pick the photo that fits the business.", "3 photos, one at a time."] },
+  post: { normal: ["Pick the photo that fits the business.", "3 photos, one at a time."], hashtags: ["Hashtag bubbles float up.", "Pop only the ones that fit the <b>vibe</b>."] },
 };
 // what the teammate says when you sit down with them (this is where you learn what the client wants)
 const BRIEF = {
-  chat: { replies: "{biz} is on the phone. Help me answer them nicely!", words: "{biz} is telling us what they need. Catch the important words!" },
-  brand: { mood: "{biz} wants a <b>{mood}</b> logo — it's for <b>{aud}</b>. Let's make it!", memory: "I made a logo for {biz}. Remember it and build it again!" },
-  video: { steady: "Let's cut the {biz} video to the beat!", tricky: "Let's cut the {biz} video — the music is a bit tricky!" },
-  plan: { normal: "{biz} needs some dev work. Let's give each task to the right person." },
-  spot: { normal: "I built the {biz} website. Help me find what's different from Deni's design." },
-  code: { builder: "Let's put the {biz} website together!", squash: "There are bugs in the {biz} code — squash them!" },
-  post: { normal: "Time to post for {biz}! Their vibe is <b>{mood}</b> and their followers are <b>{aud}</b>." },
+  chat: { replies: "{biz} is on the phone. Help me answer them nicely!", words: "{biz} is telling us what they need. Catch the important words!", memory: "{biz} is listing what they want. Remember it all!" },
+  brand: { mood: "{biz} wants a <b>{mood}</b> logo — it's for <b>{aud}</b>. Let's make it!", memory: "I made a logo for {biz}. Remember it and build it again!", puzzle: "The {biz} logo file got scrambled. Help me fix it!" },
+  video: { steady: "Let's cut the {biz} video to the beat!", tricky: "Let's cut the {biz} video — the music is a bit tricky!", order: "The {biz} clips are all mixed up. Let's put the story in order!" },
+  plan: { normal: "{biz} needs some dev work. Let's give each task to the right person.", fit: "{biz} wants it all this sprint. Let's fit every task in!" },
+  spot: { normal: "I built the {biz} website. Help me find what's different from Deni's design.", pixel: "The {biz} icon looks a bit off. Find the wrong pixels!" },
+  code: { builder: "Let's put the {biz} website together!", squash: "There are bugs in the {biz} code — squash them!", pairs: "Let's sort the {biz} code into pairs!" },
+  post: { normal: "Time to post for {biz}! Their vibe is <b>{mood}</b> and their followers are <b>{aud}</b>.", hashtags: "Let's pick the right hashtags for {biz}!" },
 };
-function pickVariant(game) { const r = Math.random(); return VARIANTS[game].find(([, p]) => r < p)[0]; }
+function pickVariant(game) {
+  const day = (G.save && G.save.day) || 1;
+  let pool = VARIANTS[game].filter(([, d]) => day >= d);
+  if (pool.some(([, d]) => d > 1)) pool = pool.filter(([v]) => v !== LAST_VARIANT[game]);   // once a newer one is open, mix it up
+  let r = Math.random() * pool.reduce((t, [, , w]) => t + w, 0), v = pool[pool.length - 1][0];
+  for (const [id, , w] of pool) if ((r -= w) < 0) { v = id; break; }
+  return (LAST_VARIANT[game] = v);
+}
 
 function mgIntro(game, ctx) {
   return new Promise((resolve) => {
@@ -157,14 +180,14 @@ MG.chat = function (ctx) {
   }
   return new Promise((resolve) => {
     const ui = mgFrame("chat", ctx, { ins: "Pick the friendliest answer.", seconds: 45 });
-    const rounds = shuffle(REPLIES).slice(0, 3), sub = (s) => s.replace(/\{mood\}/g, moodW).replace(/\{aud\}/g, audW);
+    const Q = mgHard() >= 2 ? 4 : 3, rounds = shuffle(REPLIES).slice(0, Q), sub = (s) => s.replace(/\{mood\}/g, moodW).replace(/\{aud\}/g, audW);
     let i = 0, right = 0, over = false;
-    const finish = () => { if (over) return; over = true; ui.stop(); resolve(right / 3); };
+    const finish = () => { if (over) return; over = true; ui.stop(); resolve(right / Q); };
     const show = () => {
-      if (i >= 3) return finish();
+      if (i >= Q) return finish();
       const r = rounds[i], opts = shuffle([r.good, ...r.bad]);
       ui.body.innerHTML = `<div class="quote">“${sub(r.q)}”</div><div class="choices">${opts.map((o) => `<button>${sub(o)}</button>`).join("")}</div>
-        <p style="color:var(--muted)">Question ${i + 1} of 3</p>`;
+        <p style="color:var(--muted)">Question ${i + 1} of ${Q}</p>`;
       const btns = [...ui.body.querySelectorAll(".choices button")];
       btns.forEach((btn, k) => btn.onclick = () => {
         if (over) return;
@@ -242,11 +265,11 @@ MG.video = function (ctx) {
   return new Promise((resolve) => {
     const tricky = ctx.variant === "tricky";
     const ui = mgFrame("video", ctx, { ins: "Press SPACE when a white marker touches the yellow line." });
-    const beat = 0.85;
+    const H = mgHard(), beat = 0.85 - 0.08 * H;
     const marks = []; let tt = 2.0;
-    for (let i = 0; i < 7; i++) { marks.push({ t: tt, hit: false, miss: false }); tt += beat * (tricky && i % 3 === 1 ? 1.4 : 1); }
+    for (let i = 0; i < 7 + 2 * H; i++) { marks.push({ t: tt, hit: false, miss: false }); tt += beat * (tricky && i % 3 === 1 ? 1.4 : H >= 2 && i % 4 === 3 ? 0.6 : 1); }
     const endT = tt + 0.6;
-    let win = 0.2 * (ctx.own ? 1.25 : 1), assist = false;
+    let win = 0.2 * (1 - 0.1 * H) * (ctx.own ? 1.25 : 1), assist = false;
     ui.body.innerHTML = `<div class="beat"><canvas width="760" height="150"></canvas></div>
       <div class="actions" style="justify-content:space-between"><span style="color:var(--muted)">Cuts: <b class="hits">0</b>/${marks.length}</span><button class="btn">✂️ Cut</button></div>`;
     const cvs = ui.body.querySelector("canvas"), x = cvs.getContext("2d");
@@ -266,7 +289,7 @@ MG.video = function (ctx) {
     const cols = ["#f08fb0", "#7aa7e8", "#7cc6a6", "#f2d06b", "#c79be8"];
     const draw = () => {
       if (over) return;
-      const now = (performance.now() - t0) / 1000, px = 160, pps = 200;
+      const now = (performance.now() - t0) / 1000, px = 160, pps = 200 + 30 * H;
       x.fillStyle = "#2d2638"; x.fillRect(0, 0, 760, 150);
       let prev = 0;
       marks.concat([{ t: endT }]).forEach((mk, i) => {
@@ -304,8 +327,9 @@ MG.plan = function (ctx) {
   return new Promise((resolve) => {
     const ui = mgFrame("plan", ctx, { ins: "Match each task to the developer with the same icon.", seconds: 50 });
     const devs = Object.keys(DEV_SKILLS);
-    const extra = pick(devs);
-    const cards = shuffle(devs.flatMap((d) => shuffle(TICKETS[d]).slice(0, d === extra ? 2 : 1).map((name) => ({ owner: d, name }))))
+    const H = mgHard(), [extra, extra2] = shuffle(devs);
+    const many = (d) => 1 + (d === extra ? 1 : 0) + (H >= 2 && d === extra2 ? 1 : 0) + (H >= 3 && d === extra ? 1 : 0);
+    const cards = shuffle(devs.flatMap((d) => shuffle(TICKETS[d]).slice(0, many(d)).map((name) => ({ owner: d, name }))))
       .map((c, i) => ({ ...c, id: i, to: null }));
     let sel = null, over = false;
     const finish = () => { if (over) return; over = true; ui.stop(); resolve(cards.filter((c) => c.to === c.owner).length / cards.length); };
@@ -335,8 +359,8 @@ MG.plan = function (ctx) {
 // ================================================================== 5. Spot the Difference (Artan)
 MG.spot = function (ctx) {
   return new Promise((resolve) => {
-    const n = 3;
-    const ui = mgFrame("spot", ctx, { ins: "Click the 3 differences on the right.", seconds: 60 });
+    const n = mgHard() >= 2 ? 4 : 3;
+    const ui = mgFrame("spot", ctx, { ins: `Click the ${n} differences on the right.`, seconds: 60 });
     const pal = MOODS[ctx.brief.mood].palette;
     const base = { header: pal[0], button: pal[1] === "#ffffff" ? "#e8322c" : pal[1], card2: "#cfe0f2", footer: "#3a2e3f", image: true, cards3: true, badge: false };
     const DIFFS = [
@@ -424,18 +448,18 @@ MG.code = function (ctx) {
   return new Promise((resolve) => {
     const ui = mgFrame("code", ctx, { ins: "Click the bugs before they hide!" });
     ui.body.innerHTML = `<div class="squash">${Array.from({ length: 9 }, (_, i) => `<div class="win" data-i="${i}"><span class="bar"></span><span class="ln"></span><span class="ln s"></span><span class="bug" hidden>🐛</span></div>`).join("")}</div>
-      <p style="color:var(--muted)">Squashed: <b class="sq">0</b>/10</p>`;
-    const wins = [...ui.body.querySelectorAll(".win")];
-    let shown = 0, got = 0, over = false, stay = 1500 * (ctx.own ? 1.2 : 1), timer = 0;
+      <p style="color:var(--muted)">Squashed: <b class="sq">0</b>/${10 + 2 * mgHard()}</p>`;
+    const wins = [...ui.body.querySelectorAll(".win")], H = mgHard(), TOTAL = 10 + 2 * H;
+    let shown = 0, got = 0, over = false, stay = 1500 * (1 - 0.12 * H) * (ctx.own ? 1.2 : 1), timer = 0;
     const pop = () => {
       if (over) return;
-      if (shown >= 10) { setTimeout(() => { over = true; resolve(got / 10); }, stay); return; }
+      if (shown >= TOTAL) { setTimeout(() => { over = true; resolve(got / TOTAL); }, stay); return; }
       const free = wins.filter((w) => w.querySelector(".bug").hidden);
       const w = pick(free), bug = w.querySelector(".bug"); bug.hidden = false; shown++;
       const myShown = shown;
       setTimeout(() => { if (!bug.hidden && bug.dataset.n == myShown) bug.hidden = true; }, stay);
       bug.dataset.n = myShown;
-      timer = setTimeout(pop, 950);
+      timer = setTimeout(pop, 950 * (1 - 0.1 * H));
     };
     wins.forEach((w) => w.onclick = () => {
       const bug = w.querySelector(".bug"); if (over || bug.hidden) return;
@@ -502,6 +526,291 @@ MG.post = function (ctx) {
     show(); ui.start(finish);
   });
 };
+
+// ================================================================== the newer variants (they unlock on later days, see VARIANTS)
+const NEW_MG = { chat: {}, brand: {}, video: {}, plan: {}, spot: {}, code: {}, post: {} };
+const AUD_EMOJI = { kids: "🧒", students: "🎓", families: "👪", startups: "🚀", gamers: "🎮", foodies: "🍕", fitness: "🏃", travelers: "🧳" };
+const ITEM_EMOJI = { logo: "🎨", post: "📱", video: "🎬", website: "🌐", app: "📲", brand: "🏷️", page: "📄" };
+const ITEM_KIN = [["logo", "brand"], ["website", "page", "app"], ["post", "video"]];   // too alike to be a fair wrong answer
+const WISHES = [["⏰", "fast"], ["💸", "cheap"], ["🌙", "dark mode"], ["🔠", "big text"], ["📸", "photos"], ["🎵", "music"],
+  ["🌈", "colourful"], ["⚪", "simple"], ["🐾", "a mascot"], ["📍", "a map"], ["💬", "a chat"], ["🎁", "a discount"]];
+
+// ---------------------------------------------------------------- 🧠 Remember the Brief (chat): wishes flash, then pick them
+NEW_MG.chat.memory = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), b = ctx.brief, n = [3, 3, 4, 5][H], look = [5, 4.5, 4, 3.5][H];
+  const want = [[MOOD_EMOJI[b.mood], MOODS[b.mood].words[0]], [AUD_EMOJI[b.audience] || "👥", AUDIENCES[b.audience].word], [ITEM_EMOJI[b.item] || "✨", b.item]];
+  const extras = shuffle(WISHES); while (want.length < n) want.push(extras.pop());
+  const fakes = [
+    ...shuffle(Object.keys(MOODS).filter((m) => m !== b.mood)).slice(0, 2).map((m) => [MOOD_EMOJI[m], MOODS[m].words[0]]),
+    ...shuffle(Object.keys(AUDIENCES).filter((a) => a !== b.audience)).slice(0, 2).map((a) => [AUD_EMOJI[a] || "👥", AUDIENCES[a].word]),
+    ...shuffle(Object.keys(ITEM_EMOJI).filter((i) => !ITEM_KIN.some((g) => g.includes(i) && g.includes(b.item)))).slice(0, 1).map((i) => [ITEM_EMOJI[i], i]),
+    ...extras.slice(0, 3)];
+  const opts = shuffle([...want.map((w) => ({ w, ok: true })), ...shuffle(fakes).slice(0, 5).map((w) => ({ w, ok: false }))]);
+  const ui = mgFrame("chat", ctx, { ins: "Remember the wishes!", seconds: 25 });
+  let over = false, picked = 0, right = 0, wrong = 0, phase = 0;
+  const finish = () => { if (over) return; over = true; ui.stop(); setTimeout(() => resolve(clamp((right - wrong * 0.5) / n, 0, 1)), 700); };
+  ui.body.innerHTML = `<div class="m2-bubble"><p>“${b.business} wants…”</p><div class="m2-wishes">${want.map((w) => `<div class="m2-wish"><span>${w[0]}</span><b>${w[1]}</b></div>`).join("")}</div></div>
+    <div class="m2-look"><i style="transition-duration:${look}s"></i></div>`;
+  const bar = ui.body.querySelector(".m2-look i"); requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = "0%"; }));
+  setTimeout(() => {
+    if (!ui.body.isConnected) return;
+    phase = 1;
+    ui.body.innerHTML = `<p class="m2-q">What did they ask for? Pick <b>${n}</b>.</p>
+      <div class="m2-opts" style="grid-template-columns:repeat(${Math.ceil(opts.length / 2)},1fr)">${opts.map((o, i) => `<button class="m2-opt" data-i="${i}"><span>${o.w[0]}</span>${o.w[1]}</button>`).join("")}</div>
+      <p class="m2-count">Picked <b>0</b>/${n}</p>`;
+    const els = [...ui.body.querySelectorAll(".m2-opt")];
+    els.forEach((el) => el.onclick = () => {
+      if (over || el.disabled) return;
+      const o = opts[+el.dataset.i]; el.disabled = true; picked++;
+      if (o.ok) { right++; el.classList.add("good"); sfx("ok"); } else { wrong++; el.classList.add("bad"); sfx("bad"); }
+      ui.body.querySelector(".m2-count b").textContent = picked;
+      if (picked >= n) { els.forEach((x, i) => { if (opts[i].ok) x.classList.add("good"); }); finish(); }
+    });
+    ui.start(finish);
+  }, look * 1000);
+  ui.hint(() => {
+    if (!phase) return "Say them in your head: the vibe, who it's for, what they need…";
+    const els = [...ui.body.querySelectorAll(".m2-opt")], i = opts.findIndex((o, k) => o.ok && !els[k].disabled);
+    if (i >= 0) glow(els[i]);
+    return "The glowing one was on their list.";
+  });
+});
+
+// ---------------------------------------------------------------- 🧩 Logo Puzzle (brand): turn the tiles upright
+const SHAPE_PATH = {
+  blob: "M27 4c10 0 21 6 22 18s-6 26-20 26S4 42 5 28 17 4 27 4z", diamond: "M27 3L51 27L27 51L3 27Z", square: "M6 6H48V48H6Z",
+  circle: "M27 4a23 23 0 1 0 0.01 0Z", hexagon: "M27 3L48 15L48 39L27 51L6 39L6 15Z", leaf: "M8 46C8 22 22 6 48 6c0 26-16 40-40 40z",
+};
+function logoCanvas(biz, mood, S) {
+  const c = document.createElement("canvas"); c.width = c.height = S;
+  const x = c.getContext("2d"), pal = MOODS[mood].palette; x.scale(S / 320, S / 320);
+  x.fillStyle = pal[2]; x.fillRect(0, 0, 320, 320);
+  const gr = x.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, "rgba(255,255,255,.45)"); gr.addColorStop(1, "rgba(0,0,0,.28)");
+  x.fillStyle = gr; x.fillRect(0, 0, 320, 320);                         // light at the top, darker at the bottom: every tile shows which way is up
+  x.fillStyle = "rgba(43,34,48,.10)"; for (let yy = 44; yy < 306; yy += 14) x.fillRect(0, yy, 320, 3);
+  x.fillStyle = pal[0]; x.fillRect(0, 0, 320, 36);                         // a stripe on top, so you can tell which way is up
+  x.fillStyle = pal[1]; x.beginPath(); x.arc(30, 18, 9, 0, 7); x.fill();
+  x.save(); x.translate(79, 50); x.scale(3, 3);
+  const pth = new Path2D(SHAPE_PATH[MOODS[mood].shape]); x.fillStyle = pal[1]; x.fill(pth); x.lineWidth = 1.3; x.strokeStyle = "#3a2e3f"; x.stroke(pth); x.restore();
+  x.font = `700 ${Math.min(40, Math.floor(540 / biz.length))}px ${MOODS[mood].font}`; x.textAlign = "center"; x.lineJoin = "round";
+  x.lineWidth = 7; x.strokeStyle = "#3a2e3f"; x.strokeText(biz, 160, 270); x.fillStyle = pal[0] === pal[2] ? "#fff" : pal[0]; x.fillText(biz, 160, 270);
+  x.fillStyle = "#3a2e3f"; x.fillRect(0, 306, 320, 14);
+  return c;
+}
+NEW_MG.brand.puzzle = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), N = H >= 2 ? 4 : 3, S = 312, T = S / N, url = logoCanvas(ctx.brief.business, ctx.brief.mood, S).toDataURL();
+  const rot = Array.from({ length: N * N }, () => 1 + Math.floor(Math.random() * 3)), deg = rot.map((r) => r * 90);
+  const ui = mgFrame("brand", ctx, { ins: "Turn every tile upright.", seconds: N === 4 ? 70 : 50 });
+  ui.body.innerHTML = `<div class="m2-pz"><figure class="m2-goal"><img src="${url}" alt=""><figcaption>Goal</figcaption></figure>
+    <div class="m2-tiles" style="grid-template-columns:repeat(${N},${T}px)">${rot.map((r, i) => `<button class="m2-tile" data-i="${i}" style="width:${T}px;height:${T}px;background-image:url(${url});background-size:${S}px ${S}px;background-position:-${(i % N) * T}px -${Math.floor(i / N) * T}px;transform:rotate(${deg[i]}deg)"></button>`).join("")}</div></div>
+    <p class="m2-count">Upright: <b>0</b>/${N * N}</p>`;
+  const els = [...ui.body.querySelectorAll(".m2-tile")];
+  let over = false;
+  const up = () => rot.filter((r) => r === 0).length;
+  const finish = () => { if (over) return; over = true; ui.stop(); const u = up(); setTimeout(() => resolve(u === N * N ? 1 : u / (N * N) * 0.9), 700); };
+  const refresh = () => { ui.body.querySelector(".m2-count b").textContent = up(); els.forEach((el, i) => el.classList.toggle("ok", rot[i] === 0)); };
+  els.forEach((el, i) => el.onclick = () => {
+    if (over) return;
+    rot[i] = (rot[i] + 1) % 4; deg[i] += 90; el.style.transform = `rotate(${deg[i]}deg)`; sfx(rot[i] === 0 ? "ok" : "pop");
+    refresh(); if (up() === N * N) { ui.body.querySelector(".m2-tiles").classList.add("done"); finish(); }
+  });
+  ui.hint(() => { const i = rot.findIndex((r) => r !== 0); if (i >= 0) glow(els[i]); return "Look at the goal: the dark stripe is at the top, the name near the bottom."; });
+  refresh(); ui.start(finish);
+});
+
+// ---------------------------------------------------------------- 🎞️ Scene Order (video): click the frames in story order
+const STORIES = [
+  ["🥚", "🐣", "🐥", "🐔"], ["🌅", "☀️", "🌇", "🌙"], ["👶", "🧒", "🧑", "🧓"], ["📦", "🧱", "🏗️", "🏠"], ["🍞", "🥬", "🥪", "😋"],
+  ["⚽", "🥅", "🎉", "🏆"], ["🧊", "💧", "♨️", "☁️"], ["🌑", "🌒", "🌓", "🌔", "🌕"], ["🛒", "🥕", "🔪", "🍲", "😋"],
+  ["😴", "⏰", "🚿", "👕", "☕", "💼"], ["📝", "🎬", "✂️", "📺", "❤️"], ["🌰", "🌱", "🌿", "🌳", "🌸", "🍎"], ["🧳", "🚕", "🛫", "🛬", "🏖️"],
+];
+NEW_MG.video.order = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), rounds = H >= 2 ? 3 : 2;
+  const pool = STORIES.filter((st) => (H === 0 ? st.length === 4 : H === 1 ? st.length <= 5 : H === 2 ? st.length >= 4 : st.length >= 5));
+  const reels = shuffle(pool).slice(0, rounds);
+  const ui = mgFrame("video", ctx, { ins: "Click the frames in story order.", seconds: 22 * rounds });
+  let r = 0, next = 0, miss = 0, over = false, frames = [];
+  const scores = [];
+  const finish = () => {
+    if (over) return; over = true; ui.stop();
+    while (scores.length < rounds) scores.push(scores.length === r ? next / reels[r].length * 0.6 : 0);
+    setTimeout(() => resolve(scores.reduce((a, c) => a + c, 0) / rounds), 600);
+  };
+  const show = () => {
+    const st = reels[r]; next = 0; miss = 0; frames = shuffle(st);
+    ui.body.innerHTML = `<p class="m2-q">Clip ${r + 1} of ${rounds}</p>
+      <div class="m2-reel">${st.map((_, i) => `<div class="m2-slot" data-s="${i}"><small>${i + 1}</small></div>`).join("")}</div>
+      <div class="m2-frames">${frames.map((f, i) => `<button class="m2-frame" data-i="${i}">${f}</button>`).join("")}</div>`;
+    const els = [...ui.body.querySelectorAll(".m2-frame")], slots = [...ui.body.querySelectorAll(".m2-slot")];
+    els.forEach((el) => el.onclick = () => {
+      if (over || el.classList.contains("used")) return;
+      if (frames[+el.dataset.i] === st[next]) {
+        slots[next].innerHTML = `<span>${st[next]}</span>`; slots[next].classList.add("on"); el.classList.add("used"); next++; sfx("ok");
+        if (next === st.length) {
+          scores.push(Math.max(0, 1 - miss * 0.2)); r++;
+          ui.body.querySelector(".m2-reel").classList.add("done");
+          if (r >= rounds) finish(); else setTimeout(() => { if (!over) show(); }, 650);
+        }
+      } else { miss++; sfx("bad"); el.classList.remove("no"); void el.offsetWidth; el.classList.add("no"); }
+    });
+  };
+  ui.hint(() => {
+    const st = reels[r]; if (!st) return "";
+    const i = frames.findIndex((f) => f === st[next]); if (i >= 0) glow(ui.body.querySelectorAll(".m2-frame")[i]);
+    return "Think about what happens first, then what comes after.";
+  });
+  show(); ui.start(finish);
+});
+
+// ---------------------------------------------------------------- 📅 Sprint Fit (plan): pack every developer's day exactly
+NEW_MG.plan.fit = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), S = [6, 6, 7, 8][H], CELL = S >= 8 ? 50 : 56, devs = Object.keys(DEV_SKILLS);
+  const COL = [null, "#f6d27a", "#8fd0b0", "#9fb8f2", "#e9a6c0"], ICONS = ["🧾", "🔧", "🧩", "📊", "🔌", "🎨", "🐛", "🗄️", "📱", "🔒"];
+  const blocks = []; let id = 0;
+  devs.forEach(() => { let left = S; while (left > 0) { const L = Math.min(left, 1 + Math.floor(Math.random() * 4)); blocks.push({ id: id++, len: L, to: null, ic: pick(ICONS) }); left -= L; } });
+  const order = shuffle(blocks.map((b) => b.id)), rows = Object.fromEntries(devs.map((d) => [d, []]));
+  const used = (d) => rows[d].reduce((t, i) => t + blocks[i].len, 0);
+  let sel = null, fails = 0, over = false;
+  const ui = mgFrame("plan", ctx, { ins: "Fill every row exactly.", seconds: 60 + 8 * H });
+  const full = () => devs.filter((d) => used(d) === S).length;
+  const finish = () => { if (over) return; over = true; ui.stop(); const f = full(); setTimeout(() => resolve(f === devs.length ? clamp(1 - fails * 0.05, 0.6, 1) : f / devs.length * 0.85), 600); };
+  const blk = (b) => `<button class="m2-blk ${sel === b.id ? "sel" : ""}" data-b="${b.id}" style="width:${b.len * CELL - 6}px;background:${COL[b.len]}">${b.ic}<i>${b.len}h</i></button>`;
+  const render = () => {
+    ui.body.innerHTML = `<div class="m2-fit">${devs.map((d) => `<div class="m2-row ${used(d) === S ? "full" : ""}" data-d="${d}">
+        <div class="m2-who"><img src="${portraitURL(d)}" alt=""><b>${d}</b></div>
+        <div class="m2-track" style="width:${S * CELL}px;background-size:${CELL}px 100%">${rows[d].map((i) => blk(blocks[i])).join("")}</div>
+        <span class="m2-left">${used(d) === S ? "✓" : `${S - used(d)}h`}</span></div>`).join("")}</div>
+      <div class="m2-pool">${order.filter((i) => blocks[i].to === null).map((i) => blk(blocks[i])).join("") || `<span class="m2-q">All tasks placed!</span>`}</div>`;
+    ui.body.querySelectorAll(".m2-blk").forEach((el) => el.onclick = (e) => {
+      e.stopPropagation(); if (over) return;
+      const b = blocks[+el.dataset.b];
+      if (b.to) { rows[b.to] = rows[b.to].filter((i) => i !== b.id); b.to = null; sel = b.id; sfx("step"); }
+      else { sel = sel === b.id ? null : b.id; sfx("pop"); }
+      render();
+    });
+    ui.body.querySelectorAll(".m2-row").forEach((row) => row.onclick = () => {
+      if (over || sel === null) return;
+      const d = row.dataset.d, b = blocks[sel];
+      if (used(d) + b.len > S) { fails++; sfx("bad"); row.classList.remove("no"); void row.offsetWidth; row.classList.add("no"); return; }
+      rows[d].push(b.id); b.to = d; sel = null; sfx("ok"); render();
+      if (full() === devs.length) finish();
+    });
+  };
+  ui.hint(() => {
+    if (sel !== null) { const d = devs.find((dd) => used(dd) + blocks[sel].len <= S && (S - used(dd) - blocks[sel].len === 0 || S - used(dd) - blocks[sel].len >= 1)); if (d) glow(ui.body.querySelector(`.m2-row[data-d="${d}"]`)); }
+    return "Place the biggest blocks first, then fill the gaps with small ones.";
+  });
+  render(); ui.start(finish);
+});
+
+// ---------------------------------------------------------------- 🔬 Pixel Check (spot): find the wrong pixels
+NEW_MG.spot.pixel = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), N = [6, 6, 7, 8][H], n = [3, 3, 4, 5][H], BG = "#f6f1ea", CS = N <= 6 ? 40 : N === 7 ? 36 : 32;
+  const rgb = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), far = (a, c) => Math.hypot(...rgb(a).map((v, k) => v - rgb(c)[k])) > 90;
+  const cols = [];                                   // three colours that are easy to tell apart (and apart from the background)
+  for (const c of [...MOODS[ctx.brief.mood].palette, "#3a2e3f", "#f2a65a", "#7aa7e8", "#e8705a"]) if (cols.length < 3 && far(c, BG) && cols.every((d) => far(c, d))) cols.push(c);
+  const grid = new Array(N * N).fill(BG), half = Math.ceil(N / 2);
+  for (let y = 0; y < N; y++) for (let x = 0; x < half; x++) { const v = Math.random() < 0.58 ? pick(cols) : BG; grid[y * N + x] = v; grid[y * N + (N - 1 - x)] = v; }
+  const wrong = shuffle([...grid.keys()]).slice(0, n), build = grid.slice();
+  wrong.forEach((i) => { build[i] = pick([BG, ...cols].filter((c) => c !== grid[i])); });
+  const ui = mgFrame("spot", ctx, { ins: `Click the ${n} wrong pixels on the right.`, seconds: 45 });
+  const cell = (c, i, click) => `<${click ? "button" : "div"} class="m2-px" data-i="${i}" style="background:${c}"></${click ? "button" : "div"}>`;
+  ui.body.innerHTML = `<div class="m2-pix"><figure><div class="m2-grid" style="grid-template-columns:repeat(${N},${CS}px)">${grid.map((c, i) => cell(c, i, false)).join("")}</div><figcaption>Design</figcaption></figure>
+    <figure><div class="m2-grid click" style="grid-template-columns:repeat(${N},${CS}px)">${build.map((c, i) => cell(c, i, true)).join("")}</div><figcaption>Build — click what's wrong</figcaption></figure></div>
+    <p class="m2-count">Found <b>0</b>/${n}</p>`;
+  const els = [...ui.body.querySelectorAll(".m2-grid.click .m2-px")], found = new Set();
+  let miss = 0, over = false;
+  const finish = () => { if (over) return; over = true; ui.stop(); wrong.forEach((i) => els[i].classList.add(found.has(i) ? "ok" : "late")); setTimeout(() => resolve(clamp(found.size / n - miss * 0.05, 0, 1)), 700); };
+  els.forEach((el) => el.onclick = () => {
+    if (over) return; const i = +el.dataset.i;
+    if (found.has(i)) return;
+    if (wrong.includes(i)) { found.add(i); el.classList.add("ok"); sfx("ok"); ui.body.querySelector(".m2-count b").textContent = found.size; if (found.size === n) finish(); }
+    else { miss++; sfx("bad"); el.classList.remove("no"); void el.offsetWidth; el.classList.add("no"); }
+  });
+  ui.hint(() => { const i = wrong.find((w) => !found.has(w)); if (i != null) glow(els[i]); return "Go row by row, left to right."; });
+  ui.start(finish);
+});
+
+// ---------------------------------------------------------------- 🃏 Match the Pairs (code): flip-card memory
+const TECH = ["💻", "🐛", "🖱️", "⌨️", "🧠", "🔒", "☁️", "📦", "🚀", "🧪", "💾", "🛠️"];
+NEW_MG.code.pairs = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), P = [6, 6, 7, 8][H], cols = P === 7 ? 7 : 4;
+  const deck = shuffle(shuffle(TECH).slice(0, P).flatMap((e) => [e, e])).map((e, i) => ({ e, i, open: false, done: false }));
+  const ui = mgFrame("code", ctx, { ins: "Find all the pairs.", seconds: [55, 55, 60, 65][H] });
+  ui.body.innerHTML = `<div class="m2-pairs" style="grid-template-columns:repeat(${cols},1fr)">${deck.map((c) => `<button class="m2-card" data-i="${c.i}"><span class="f">${c.e}</span><span class="b">&lt;/&gt;</span></button>`).join("")}</div>
+    <p class="m2-count">Pairs <b>0</b>/${P}</p>`;
+  const els = [...ui.body.querySelectorAll(".m2-card")];
+  let first = null, lock = false, got = 0, flips = 0, over = false;
+  const finish = () => { if (over) return; over = true; ui.stop(); setTimeout(() => resolve(got === P ? clamp(1 - Math.max(0, flips - P * 1.6) * 0.04, 0.5, 1) : got / P * 0.85), 600); };
+  els.forEach((el) => el.onclick = () => {
+    const c = deck[+el.dataset.i];
+    if (over || lock || c.open || c.done) return;
+    c.open = true; el.classList.add("open"); sfx("pop");
+    if (!first) { first = c; return; }
+    const a = first; first = null; flips++;
+    if (a.e === c.e) {
+      a.done = c.done = true; els[a.i].classList.add("done"); el.classList.add("done"); got++; sfx("ok");
+      ui.body.querySelector(".m2-count b").textContent = got; if (got === P) finish();
+    } else { lock = true; setTimeout(() => { a.open = c.open = false; els[a.i].classList.remove("open"); el.classList.remove("open"); lock = false; }, 750); }
+  });
+  ui.hint(() => {
+    const a = deck.find((c) => !c.done && !c.open), b = a && deck.find((c) => c !== a && c.e === a.e && !c.done);
+    if (a && b) [a, b].forEach((c) => { els[c.i].classList.add("peek"); setTimeout(() => els[c.i].classList.remove("peek"), 900); });
+    return "Peek! Those two are a pair.";
+  });
+  ui.start(finish);
+});
+
+// ---------------------------------------------------------------- 🫧 Hashtag Pop (post): pop only the hashtags that fit the vibe
+NEW_MG.post.hashtags = (ctx) => new Promise((resolve) => {
+  const H = mgHard(), b = ctx.brief, good = [...MOODS[b.mood].words, AUDIENCES[b.audience].word];
+  const bad = [...Object.keys(MOODS).filter((m) => m !== b.mood).flatMap((m) => MOODS[m].words), ...Object.keys(AUDIENCES).filter((a) => a !== b.audience).map((a) => AUDIENCES[a].word)];
+  const total = 14 + 3 * H, gap = 1000 - 130 * H;
+  let speed = 70 + 22 * H;
+  const seq = shuffle(Array.from({ length: total }, (_, i) => i < Math.round(total / 2))), goodTotal = seq.filter(Boolean).length;
+  const ui = mgFrame("post", ctx, { ins: "Pop the hashtags that fit the vibe." });
+  const chips = `<div class="m2-chips">${good.map((w) => `<i>#${w}</i>`).join("")}</div>`;
+  ui.body.innerHTML = `<div class="m2-vibe"><span>${MOOD_EMOJI[b.mood]}</span><div><b>${b.business}</b><small>${MOODS[b.mood].words[0]} · for ${AUDIENCES[b.audience].word}</small></div>${H <= 1 ? chips : ""}</div>
+    <div class="m2-sky"></div><p class="m2-count">❤️ <b class="g">0</b>/${goodTotal} &nbsp; ✖ <b class="x">0</b></p>`;
+  const sky = ui.body.querySelector(".m2-sky"), SH = 330, live = [];
+  let spawned = 0, pops = 0, badPops = 0, over = false, last = performance.now(), t = 0, nextAt = 500;
+  const finish = () => { if (over) return; over = true; live.forEach((x) => x.el.remove()); setTimeout(() => resolve(clamp(pops / goodTotal - badPops * 0.1, 0, 1)), 500); };
+  const spawn = () => {
+    const ok = seq[spawned++], w = pick(ok ? good : bad), el = document.createElement("button");
+    el.className = "m2-bub"; el.textContent = "#" + w; sky.appendChild(el);
+    const W = sky.clientWidth || 700, bub = { el, ok, x: 8 + Math.random() * Math.max(10, W - el.offsetWidth - 16), y: SH, ph: Math.random() * 6.3, gone: false };
+    el.onclick = () => {
+      if (over || bub.gone) return; bub.gone = true;
+      if (ok) { pops++; sfx("ok"); } else { badPops++; sfx("bad"); }
+      el.classList.add(ok ? "pop" : "nope"); setTimeout(() => el.remove(), 300);
+      ui.body.querySelector(".m2-count .g").textContent = pops; ui.body.querySelector(".m2-count .x").textContent = badPops;
+    };
+    live.push(bub);
+  };
+  const frame = (now) => {
+    if (over) return;
+    if (!sky.isConnected) { over = true; return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt * 1000;
+    if (spawned < total && t >= nextAt) { spawn(); nextAt = t + gap * rand(0.7, 1.25); }
+    for (let i = live.length - 1; i >= 0; i--) {
+      const x = live[i];
+      if (x.gone) { live.splice(i, 1); continue; }
+      x.y -= speed * dt; x.ph += dt * 2.2;
+      x.el.style.transform = `translate(${x.x + Math.sin(x.ph) * 10}px, ${x.y}px)`;
+      if (x.y < -50) { x.el.remove(); live.splice(i, 1); }
+    }
+    if (spawned >= total && !live.length) return finish();
+    requestAnimationFrame(frame);
+  };
+  ui.hint(() => {
+    if (!ui.body.querySelector(".m2-chips")) ui.body.querySelector(".m2-vibe").insertAdjacentHTML("beforeend", chips);
+    speed *= 0.8; return "Pop these words. Bubbles float a bit slower now.";
+  });
+  requestAnimationFrame(frame);
+});
+
+// each game's own function stays in charge of its older variants; the new ones are routed here
+for (const [g, vs] of Object.entries(NEW_MG)) { const base = MG[g]; MG[g] = (ctx) => (vs[ctx.variant] ? vs[ctx.variant](ctx) : base(ctx)); }
 
 // ================================================================== Ping pong (break time, no score)
 MG.pong = function (who) {

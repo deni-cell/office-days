@@ -80,6 +80,20 @@ const QUEST_ICON = { task3: "⭐", deliver: "📦", happy: "☕", topup: "🫖",
   pet: "🐈", lunch: "🍕", earn: "💰", buy: "🛒", vip: "👑", wc: "🚽" };
 
 const Prog = {
+  myPerks() { const sv = G.save; sv.perks = sv.perks || {}; return Object.keys(sv.perks).filter((id) => sv.perks[id] && PERKS[id]); },
+  perkBtn(k = "") { return `<button class="rm-perkbtn ${k}" title="Your perk cards">🃏 My perks <i>${Prog.myPerks().length}</i></button>`; },
+  perksPop() {
+    const own = Prog.myPerks();
+    return `<div class="rm-perks" hidden><div class="rm-perks-box"><div class="rm-perks-h"><b>🃏 My perks</b><span>Yours for good. You pick a new one at every level-up.</span><button class="rm-perks-x" title="Close">✕</button></div>
+        <div class="road-perks">${own.length ? own.map((id) => `<div class="rp"><span>${PERKS[id].icon}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></div>`).join("") : `<p class="empty-note">No perks yet. Level up to pick your first one.</p>`}</div></div></div>`;
+  },
+  wirePerks(root) {                    // the My perks pill opens the card list on top; ✕, a click outside or Esc closes it
+    const pp = root.querySelector(".rm-perks"), btn = root.querySelector(".rm-perkbtn"); if (!pp || !btn) return;
+    let esc = null;
+    const shut = () => { sfx("pop"); pp.hidden = true; if (esc !== null) { UI.onEsc = esc; esc = null; } };
+    btn.onclick = () => { sfx("pop"); pp.hidden = false; esc = UI.onEsc; UI.onEsc = shut; };
+    pp.onclick = (e) => { if (e.target === pp || e.target.closest(".rm-perks-x")) shut(); };
+  },
   picking: false,
   get queue() { const sv = G.save; return sv ? (sv.lvQueue = sv.lvQueue || []) : []; },      // level-ups waiting to be shown (saved, so closing the game never loses one)
 
@@ -170,10 +184,10 @@ const Prog = {
   // ---------------------------------------------------------------- multipliers used around the game
   coffeeEnergy() { return Prog.has("espresso") ? 30 : 15; },
   napMult() { return Prog.has("nap") ? 2 : 1; },
-  energyDrain() { return Prog.has("stamina") ? 0.8 : 1; },
-  waterDrain() { return Prog.has("camel") ? 0.7 : 1; },
-  hungerDrain() { return Prog.has("stomach") ? 0.75 : 1; },
-  speed() { return Prog.has("feet") ? 1.12 : 1; },
+  energyDrain() { return (Prog.has("stamina") ? 0.8 : 1) / Boost.mult("tire"); },
+  waterDrain() { return (Prog.has("camel") ? 0.7 : 1) / Boost.mult("thirst"); },
+  hungerDrain() { return (Prog.has("stomach") ? 0.75 : 1) / Boost.mult("hunger"); },
+  speed() { return (Prog.has("feet") ? 1.12 : 1) * Agency.shoes(); },
   timeMult() { return Prog.has("steady") ? 1.2 : 1; },
   tipMult() { return Prog.has("tips") ? 1.5 : 1; },
   cost(p) { return Prog.has("haggler") ? Math.round(p * 0.85) : p; },
@@ -227,7 +241,8 @@ const Prog = {
       return { ev: q.ev, n, have: 0, max: !!q.max, text: q.text.replace("{n}", n), xp: q.xp, cash: q.cash, done: false };
     });
   },
-  questReward(q) { return `+${q.xp} XP${q.cash ? ` · ${money(q.cash)}` : ""}`; },
+  qCash(q) { const day = Math.max(Prog.expectedDay(), G.save.lastEarned || 0); return q.cash ? Math.max(q.cash, Math.round(day * q.xp / 1500 / 5) * 5) : 0; },    // money grows with a normal day's pay
+  questReward(q) { const c = Prog.qCash(q); return `+${q.xp} XP${c ? ` · ${money(c)}` : ""}`; },
   // something happened: move quests along
   ev(type, amount = 1) {
     const t = G.today; if (!t || !t.quests) return;
@@ -246,18 +261,19 @@ const Prog = {
   claimable(q) { return q.done && q.claimed === false; },              // older saves: done meant already paid
   claimQuest(i) {
     const t = G.today, q = t.quests && t.quests[i]; if (!q || !Prog.claimable(q)) return;
-    q.claimed = true; G.save.money += q.cash || 0; sfx("coin"); Prog.addXP(q.xp, true);
-    toast(`✅ <b>${q.text}</b> · ${Prog.questReward(q)}`);
+    q.claimed = true; G.save.money += Prog.qCash(q); sfx("coin"); Prog.addXP(q.xp, true);
     if (t.quests.every((x) => x.done && x.claimed !== false) && !t.allQuests) {
-      t.allQuests = true; Prog.addXP(100, true);
-      setTimeout(() => { sfx("done"); toast("🎉 <b>All of today's goals done!</b> +100 XP bonus"); }, 900);
+      t.allQuests = true; t.dayChest = false;
+      setTimeout(() => { sfx("done"); toast("🎉 <b>All of today's goals done!</b> Your daily chest is ready in 📋 Jobs."); }, 700);
     }
     updateHUD(); saveProgress(); Shop.renderDock();
   },
   claimLeft() {                         // the day is over: anything you forgot to claim is paid out, never lost
     const t = G.today; if (!t || !t.quests) return;
     t.quests.forEach((q, i) => { if (Prog.claimable(q)) Prog.claimQuest(i); });
+    if (t.allQuests && t.dayChest === false) { t.dayChest = true; Prog.addXP(100, true); }      // the chest you never opened: at least the XP
   },
+  dayChestReady() { const t = G.today; return !!t && !!t.allQuests && t.dayChest === false; },
 
   // ---------------------------------------------------------------- hooks from main.js
   // returns what the task gave you, for the result screen
@@ -321,7 +337,7 @@ const Prog = {
       `<div class="q ${q.done ? "done" : ""}"><span class="q-ic">${q.done ? "✅" : QUEST_ICON[q.ev] || "•"}</span>
         <span class="q-txt">${q.text}<small>${q.done ? "Done!" : "🎁 " + Prog.questReward(q)}</small></span>
         ${q.done ? "" : `<span class="q-n">${q.ev === "earn" ? money(q.have) : q.have}/${q.ev === "earn" ? money(q.n) : q.n}</span>`}</div>`).join("") +
-      (left ? `<div class="q-foot">Finish them all: +100 XP</div>` : `<div class="q-foot ok">All done! 🎉</div>`);
+      (left ? `<div class="q-foot">Finish them all: 🎁 daily chest</div>` : `<div class="q-foot ok">All done! 🎉</div>`);
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; if (flash) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } }
     const bd = $("#btn-quests .qbadge");                        // the dock button shows how many are done
     if (bd) { bd.textContent = `${t.quests.length - left}/${t.quests.length}`; bd.classList.toggle("all", !left); }
@@ -357,7 +373,9 @@ const Prog = {
         ${signs}${stops}
         <div class="rm-tip" hidden></div>
       </div></div>
-      <header class="rm-top"><button class="rm-back" title="Back (Esc)">◀ Back</button><h2>Agency Road</h2></header>
+      <header class="rm-top"><button class="rm-back" title="Back (Esc)">◀ Back</button><h2>Agency Road</h2><span class="rm-gap"></span>
+        ${Prog.perkBtn()}</header>
+      ${Prog.perksPop()}
       <button class="rm-find" title="Back to where you are">📍</button>`;
     document.body.appendChild(ov); G.modal = true; G.keys = {}; UI.onEsc = () => Prog.closeRoad();
     const map = ov.querySelector(".rm-map"), sc = ov.querySelector(".rm-scroll"), tip = ov.querySelector(".rm-tip");
@@ -375,7 +393,7 @@ const Prog = {
       const gs = Office.gifts(lv), g = gs[0];                         // the thing first; what else the level brings in one short line
       const more = g ? [...gs.slice(1).map(([k, id]) => Office.def(k, id).name), r.name].join(" · ") : "";
       tip.innerHTML = `<small>Level ${lv}</small>${g ? `<div class="rt-pic"><img src="${Office.pic(g[0], g[1])}" alt=""></div>` : ""}<b>${g ? Office.def(g[0], g[1]).name : r.name}</b><p>${g ? `New ${STYLE_WORD[g[0]]} · + ${more}` : r.desc}</p>
-        <em>${st === "done" ? "✓ Yours" : st === "now" ? "✓ Just unlocked" : st === "next" ? `${Math.max(0, need - sv.xp)} XP to go` : `🔒 Reach level ${lv}`}</em>`;
+        <em>${st === "done" ? "✓ Owned" : st === "now" ? "✓ Just unlocked" : st === "next" ? `${Math.max(0, need - sv.xp)} XP to go` : `🔒 Reach level ${lv}`}</em>`;
     };
     const center = (smooth) => { const y = R.stops[at - 1][1] * map.offsetHeight + map.offsetTop; sc.scrollTo({ top: y - sc.clientHeight * 0.6, behavior: smooth ? "smooth" : "auto" }); };
     let drag = null, moved = 0;                                     // drag the map like a map
@@ -387,10 +405,9 @@ const Prog = {
       if (!tip.hidden && +tip.dataset.lv === +b.dataset.lv) { tip.hidden = true; b.classList.remove("sel"); } else show(+b.dataset.lv);
     });
     map.onclick = () => { if (moved > 6) return; tip.hidden = true; map.querySelectorAll(".rm-stop.sel").forEach((b) => b.classList.remove("sel")); };
-    const first = Math.min(at + 1, ROAD_MAX);                       // open on the thing you're working towards
-    show(first);
     ov.querySelector(".rm-back").onclick = () => { sfx("pop"); Prog.closeRoad(); };
-    ov.querySelector(".rm-find").onclick = () => { sfx("pop"); center(true); show(first); };
+    Prog.wirePerks(ov);
+    ov.querySelector(".rm-find").onclick = () => { sfx("pop"); center(true); };
     center(false); requestAnimationFrame(() => center(false));
   },
 
@@ -403,38 +420,62 @@ const Prog = {
     return { g, xp: { S: 120, A: 70, B: 35, C: 10, D: 0 }[g], word: { S: "Superb!", A: "Great day", B: "Good day", C: "Okay day", D: "Rough day" }[g] };
   },
   chests() { return Prog.unlocked("chest3") ? 2 : Prog.unlocked("chest") ? 1 : 0; },
-  async openChests(n, host) { for (let i = 0; i < n; i++) await Prog.openChest(i, n, host); },
+  async openChests(n, host) { for (let i = 0; i < n; i++) await Prog.openChest(i, n, host, "Reward chest"); },
   rollLoot() {
     const better = Prog.unlocked("chest2"), r = Math.random(), sv = G.save, day = sv.day;
     const w = better ? [0.45, 0.33, 0.16] : [0.55, 0.3, 0.12];
-    if (r < w[0]) { const m = Math.round(rand(30, 70) * (1 + 0.1 * day)); return { rar: "common", icon: "💵", text: `$${m}`, apply: () => { sv.money += m; } }; }
+    const base = Math.max(Prog.expectedDay(), sv.lastEarned || 0), lvXP = Prog.need(sv.level);     // rewards grow with what a day pays you
+    if (r < w[0]) { const m = Math.max(Math.round(rand(30, 70) * (1 + 0.1 * day)), Math.round(base * rand(0.03, 0.06) / 5) * 5); return { rar: "common", icon: "💵", text: money(m), apply: () => { sv.money += m; } }; }
     if (r < w[0] + w[1]) {
-      if (Math.random() < 0.5) return { rar: "rare", icon: "⭐", text: "+120 XP", apply: () => Prog.addXP(120, true) };
+      const x = Math.max(120, Math.round(lvXP * 0.12 / 5) * 5);
+      if (Math.random() < 0.5) return { rar: "rare", icon: "⭐", text: `+${x} XP`, apply: () => Prog.addXP(x, true) };
       const d = pick(Shop.data.decor);
       return { rar: "rare", icon: `<img src="${Shop.img[d.id].src}">`, text: `Free ${d.name}`, apply: () => { sv.decorBag[d.id] = (sv.decorBag[d.id] || 0) + 1; Fresh.add("office:decor:" + d.id); Shop.renderDock(); } };
     }
-    if (r < w[0] + w[1] + w[2]) { const m = Math.round(rand(150, 250) * (1 + 0.05 * day)); return { rar: "epic", icon: "💰", text: `$${m} + 100 XP`, apply: () => { sv.money += m; Prog.addXP(100, true); } }; }
+    if (r < w[0] + w[1] + w[2]) {
+      const m = Math.max(Math.round(rand(150, 250) * (1 + 0.05 * day)), Math.round(base * rand(0.12, 0.2) / 10) * 10), x = Math.max(100, Math.round(lvXP * 0.1 / 5) * 5);
+      return { rar: "epic", icon: "💰", text: `${money(m)} + ${x} XP`, apply: () => { sv.money += m; Prog.addXP(x, true); } };
+    }
     if (Prog.perkChoices().length) return { rar: "legendary", icon: "🃏", text: "A free perk pick!", apply: () => { sv.picks++; } };
-    return { rar: "legendary", icon: "💎", text: "$600", apply: () => { sv.money += 600; } };
+    const big = Math.max(600, Math.round(base * 0.4 / 50) * 50);
+    return { rar: "legendary", icon: "💎", text: money(big), apply: () => { sv.money += big; } };
   },
   // host: an element to draw the chest into (the day-end screen); without it, a normal popup
-  openChest(i, n, host) {
+  // the loot as a pixel picture (see tools/build_chest.py); decor prizes already come as their own picture
+  lootPic(icon) {
+    const k = { "💵": "coins", "💰": "bag", "💎": "gem", "⭐": "star", "🃏": "card" }[icon];
+    return k ? `<img src="assets/ui/loot_${k}.png?v=1" alt="">` : icon;
+  },
+  openChest(i, n, host, title = "Reward chest") {
     return new Promise((resolve) => {
       const loot = Prog.rollLoot();
-      const html = `<div class="chest"><h3>${n > 1 ? `Daily chest ${i + 1}/${n}` : "Your daily chest"}</h3>
-        <button class="chest-box" title="Open">🎁</button><p class="soft">Tap the chest to open it</p></div>`;
-      const card = host || showModal(html); if (host) host.innerHTML = html;
-      const box = card.querySelector(".chest-box");
-      box.onclick = () => {
-        box.disabled = true; box.classList.add("shake"); sfx("tick");
+      new Image().src = "assets/ui/chest_open.png?v=1";
+      const dots = n > 1 ? `<span class="c4-dots">${Array.from({ length: n }, (_, k) => `<i class="${k < i ? "got" : k === i ? "on" : ""}"></i>`).join("")}</span>` : "";
+      const bits = Array.from({ length: 16 }, (_, k) => { const a = (-160 + k * (140 / 15)) * Math.PI / 180, r = 110 + Math.random() * 90;
+        return `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--t:${(0.7 + Math.random() * 0.4).toFixed(2)}s"></i>`; }).join("");
+      const html = `<div class="chest4 r-${loot.rar}">
+        <div class="c4-head"><span>${title}</span>${dots}</div>
+        <div class="c4-stage"><div class="c4-glow"></div><div class="c4-beam"></div><div class="c4-flash"></div>
+          <div class="c4-loot">${Prog.lootPic(loot.icon)}</div><div class="c4-bits">${bits}</div>
+          <div class="c4-shadow"></div><button class="c4-chest" title="Open"><img src="assets/ui/chest_closed.png?v=1" alt="Chest"></button></div>
+        <p class="c4-tap">Tap to open</p>
+        <div class="c4-prize"><span class="c4-rar">${loot.rar}</span><b>${loot.text}</b></div>
+        <button class="btn green big c4-ok">${i + 1 < n ? "Next chest 🎁" : "Collect"}</button></div>`;
+      const card = host || showModal(html); if (host) host.innerHTML = html; else card.classList.add("chest3-host");
+      const box = card.querySelector(".chest4"), btn = box.querySelector(".c4-chest");
+      let opened = false;
+      const open = () => {
+        if (opened) return; opened = true;
+        box.classList.add("shaking"); sfx("tick"); setTimeout(() => sfx("tick"), 300); setTimeout(() => sfx("tick"), 600);
         setTimeout(() => {
           loot.apply(); writeSave(); sfx(loot.rar === "legendary" || loot.rar === "epic" ? "done" : "coin");   // between days: don't re-save yesterday
-          card.innerHTML = `<div class="chest open r-${loot.rar}"><div class="loot-burst"></div><div class="loot-rar">${loot.rar}</div>
-            <div class="loot-ic">${loot.icon}</div><div class="loot-txt">${loot.text}</div>
-            <div class="actions" style="justify-content:center"><button class="btn green big">${i + 1 < n ? "Next chest 🎁" : "Nice!"}</button></div></div>`;
-          card.querySelector(".actions button").onclick = () => { sfx("pop"); if (!host) closeModal(); resolve(); };
+          btn.querySelector("img").src = "assets/ui/chest_open.png?v=1";
+          box.classList.remove("shaking"); box.classList.add("open");
+          setTimeout(() => { const ok = box.querySelector(".c4-ok"); if (ok) ok.focus(); }, 900);
         }, 900);
       };
+      btn.onclick = open;
+      box.querySelector(".c4-ok").onclick = () => { if (!box.classList.contains("open")) return; sfx("pop"); if (!host) { card.classList.remove("chest3-host"); closeModal(); } resolve(); };
     });
   },
 };
