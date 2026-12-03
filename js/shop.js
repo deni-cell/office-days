@@ -256,7 +256,7 @@ const Shop = {
   },
   renderDock() {
     const dock = $("#dock"), lock = !Shop.unlocked(), rdy = Jobs.badge(), wp = !lock && Agency.has("lunch");
-    const nb = (win) => { const n = Fresh.count(win + ":"); return n ? `<i class="nbadge">${n}</i>` : ""; };          // red number: new things in there
+    const nb = (win) => win === "agency" && Safe.on() && Safe.full() ? `<i class="nbadge">!</i>` : "";      // no red numbers for new things (the NEW tag in the shop says it); only: the Safe is full
     const L = lock ? "locked" : "", li = lock ? "<i>🔒</i>" : "";
     dock.innerHTML = `<button class="dock-btn sq shop ${L}" id="btn-shop" title="Zeko's Place: snacks, drinks, groceries, outfits">${Shop.icon("shop")}${lock ? li : nb("shop")}</button>
       <button class="dock-btn wolt ${wp ? "plus" : ""} ${wp && G.save.woltOff ? "off" : ""} ${L}" id="btn-food" title="${wp ? "Wolt+ · Premium" : "Order lunch"}"><img src="assets/ui/wolt_text.png?v=1" alt="Wolt">${wp ? `<b class="wplus">+</b>` : ""}${li}</button>
@@ -273,7 +273,7 @@ const Shop = {
     $("#btn-shop").onclick = go(() => { Wardrobe.sel = undefined; Wardrobe.who = null; Shop.open(Fresh.tab("shop")); });
     $("#btn-food").onclick = go(() => Shop.foodButton());
     $("#btn-jobs").onclick = go(() => Jobs.open(Jobs.bestTab()));
-    $("#btn-agency").onclick = go(() => Agency.open(Fresh.tab("agency")));
+    $("#btn-agency").onclick = go(() => Agency.open(Safe.on() && Safe.full() ? "safe" : Fresh.tab("agency")));
     $("#btn-office").onclick = go(() => Office.open(Fresh.tab("office")));
     $("#btn-road").onclick = go(() => Prog.openRoad());
   },
@@ -333,7 +333,7 @@ const Shop = {
   badgeTxt(b) { return `<span class="bg-s">${BOOST[b[0]].icon}+${Math.round(b[1] * 100)}%</span><span class="bg-l">${boostText(...b)}</span>`; },
   badge(b) { return b ? `<i class="c2-badge pbadge">${Shop.badgeTxt(b)}</i>` : ""; },
   card({ pic, img, name, line = "", act = "", locked = false, lockText = "", cls = "", count = 0, ribbon = "", fresh = false, peek = "", badge = null }) {
-    if (fresh) ribbon = [/mine/.test(cls) ? "YOURS" : "UNLOCKED", "fresh"];      // says why it's marked: you just got it, or you can get it now
+    if (fresh) ribbon = [/\bmine\b/.test(cls) ? "YOURS" : "NEW", "fresh"];      // says why it's marked: you just got it, or you can get it now
     return `<div class="c2 ${locked ? "locked" : ""} ${fresh ? "fresh" : ""} ${cls}">${ribbon && !locked ? `<span class="ribbon ${ribbon[1] || ""}">${ribbon[0]}</span>` : ""}
       <div class="c2-pic">${img ? `<img src="${img}">` : pic}${count ? `<b class="cnt">${count}</b>` : ""}${Shop.badge(badge)}</div>
       <div class="c2-name">${name}</div><div class="c2-line">${locked ? lockText : line}</div>
@@ -356,10 +356,10 @@ const Shop = {
     const lines = p.length <= 2 ? p : [q.slice(0, -1).join(" "), q[q.length - 1]];
     return lines.map((x) => `<span>${x}</span>`).join("");
   },
-  priceBtn(id, price, day, disabled) {
+  priceBtn(id, price, day, disabled, plain) {       // plain: the button shares its row (Eat / Place next to it), so just the price you pay
     if (G.save.day < day) return `<span class="need">🔒 Day ${day}</span>`;
     const c = Shop.cost(id, price), was = Prog.cost(price);
-    return `<button class="sbuy" data-buy="${id}" ${G.save.money < c || disabled ? "disabled" : ""}>${c < was ? `<s>${money(was)}</s> ` : ""}${c ? money(c) : "Free"}</button>`;
+    return `<button class="sbuy" data-buy="${id}" ${G.save.money < c || disabled ? "disabled" : ""}>${c < was && !plain ? `<s>${money(was)}</s> ` : ""}${c ? money(c) : "Free"}</button>`;
   },
 
   renderTab(body) {
@@ -367,10 +367,10 @@ const Shop = {
     clearInterval(Shop.spin);
     const grid = (cards) => `<div class="c2-grid">${cards.join("")}</div>`;
     const win = t === "decor" || t === "luxe" ? "office" : t === "boosts" ? "agency" : "shop", isNew = (id) => Fresh.has(`${win}:${t}:${id}`);
-    const open1st = (a, b) => (isNew(b.id) - isNew(a.id)) || ((sv.day < a.day) - (sv.day < b.day));   // new things first, then what you can buy, locked ones last
+    const open1st = (a, b) => (sv.day < a.day) - (sv.day < b.day);   // what you can buy first, locked ones last. Nothing moves when you buy it
     const stockCard = (sx) => {
       const left = sx.stock - (G.today.stock[sx.id] || 0), have = sv.bag[sx.id] || 0, wait = sx.id === "cigs" && Shop.cigsWait();
-      const act = (sx.id === "jug" && have >= 1 ? `<span class="done-tag">✓ In your bag</span>` : wait ? `<button class="sbuy wait" data-cool="1" disabled>⏳ ${Shop.coolText()}</button>` : left <= 0 ? (sx.buff ? `<span class="done-tag">✓ On today</span>` : `<button class="sbuy" disabled>Sold out</button>`) : Shop.priceBtn(sx.id, Shop.boostPrice(sx), sx.day)) +
+      const act = (sx.id === "jug" && have >= 1 ? `<span class="done-tag">✓ In your bag</span>` : wait ? `<button class="sbuy wait" data-cool="1" disabled>⏳ ${Shop.coolText()}</button>` : left <= 0 ? (sx.buff ? `<span class="done-tag">✓ On today</span>` : `<button class="sbuy" disabled>Sold out</button>`) : Shop.priceBtn(sx.id, Shop.boostPrice(sx), sx.day, false, !!(have && sx.fx))) +
         (have && sx.fx ? `<button class="suse" data-use="${sx.id}">${sx.cat === "drink" ? "Drink" : "Eat"}</button>` : "");
       const why = sv.day < sx.day ? `🔒 Day ${sx.day}` : sx.buff && !(G.today.buff || {})[sx.id] ? Boost.useless(sx.buff[0]) : "";
       return Shop.card({ pic: sx.icon, name: sx.name, line: sx.fx ? Shop.fxText(sx.fx) : sx.note, act, locked: !!why, lockText: why, count: have, cls: sx.buff && left <= 0 ? "owned" : "", ribbon: Shop.ribbonFor(sx.id, sx.day), fresh: isNew(sx.id) && !why });
@@ -383,7 +383,7 @@ const Shop = {
       const rank = (dc) => mine(dc) && !Shop.hold.has(dc.id) ? 0 : sv.day < dc.day ? 2 : 1;   // yours first, then what you can buy, locked last
       body.innerHTML =
         grid([...Shop.data.decor].sort((a, b) => rank(a) - rank(b) || (a.price || 0) - (b.price || 0) || a.day - b.day).map((dc) => {
-          const own = Shop.ownedN(dc.id), bag = sv.decorBag[dc.id] || 0, buy = sv.day < dc.day ? "" : Shop.priceBtn("decor:" + dc.id, dc.price, dc.day);
+          const own = Shop.ownedN(dc.id), bag = sv.decorBag[dc.id] || 0, buy = sv.day < dc.day ? "" : Shop.priceBtn("decor:" + dc.id, dc.price, dc.day, false, !!own);
           return Shop.card({ img: Shop.img[dc.id].src, name: dc.name, badge: DECOR_FX[dc.id], line: own ? Shop.ownTag(own) : "",
             act: own ? Shop.duo(buy, dc.id, bag, "Place") : buy,
             locked: sv.day < dc.day && !own, lockText: `🔒 Day ${dc.day}`, cls: own ? "mine" : "", ribbon: own ? "" : Shop.ribbonFor("decor:" + dc.id, dc.day), fresh: isNew(dc.id) });
@@ -435,7 +435,7 @@ const Shop = {
     if (key.startsWith("decor:")) {
       const d = Shop.decorDef(key.slice(6)); if (!pay(d.price)) return;
       if (!Shop.ownedN(d.id)) Shop.hold.add(d.id);
-      sv.decorBag[d.id] = (sv.decorBag[d.id] || 0) + 1; toast(`🪴 ${d.name} bought — place it from Decor or Your Stuff.`);
+      sv.decorBag[d.id] = (sv.decorBag[d.id] || 0) + 1; note(`🪴 ${d.name} bought — place it from Decor or Your Stuff.`);
     } else if (key.startsWith("pet:")) {
       const p = PETS.find((x) => x.id === key.slice(4)); if (!pay(p.price)) return;
       if (p.id === "nona") { sv.cat = true; G.cat = Shop.newCat(); toast("🐈 Nona has joined the office! She'll wander wherever she likes."); }
@@ -443,7 +443,7 @@ const Shop = {
     } else if (key.startsWith("outfit:")) {
       const [, who, oid] = key.split(":"), o = Shop.data.outfits[who].find((x) => x.id === oid);
       if (Shop.outfitState(who, o).k !== "buy" || !pay(o.price)) return;
-      sv.ownedOutfits[`${who}:${oid}`] = true; Shop.wear(who, oid, true); toast(`👕 ${who} is now wearing the ${o.name}!`);
+      sv.ownedOutfits[`${who}:${oid}`] = true; Shop.wear(who, oid, true); note(`👕 ${who} is now wearing the ${o.name}!`);
     } else {
       const s = SNACKS.find((x) => x.id === key);
       if ((G.today.stock[s.id] || 0) >= s.stock || (s.id === "cigs" && Shop.cigsWait()) || (s.buff && Boost.useless(s.buff[0])) || (s.id === "jug" && (sv.bag.jug || 0) >= 1) || !pay(Shop.boostPrice(s))) return;
@@ -451,7 +451,7 @@ const Shop = {
       if (s.id === "cigs") G.today.cigsNext = G.clock + 120;          // the next pack: 2 office hours later
       if (s.cat === "grocery") Shop.grocery(s);
       else if (s.id === "cigs") Shop.lightUp();
-      else if (s.buff) { (G.today.buff = G.today.buff || {})[s.id] = true; sfx("done"); toast(`${s.icon} <b>${s.name}</b>: ${boostText(s.buff[0], s.buff[1])} for the rest of today.`); }
+      else if (s.buff) { (G.today.buff = G.today.buff || {})[s.id] = true; sfx("done"); note(`${s.icon} <b>${s.name}</b>: ${boostText(s.buff[0], s.buff[1])} for the rest of today.`); }
       else {
         sv.bag[s.id] = (sv.bag[s.id] || 0) + 1;
         if (s.id === "jug") toast("🫙 Got a water jug. Swap it into an empty water machine.");
@@ -570,7 +570,7 @@ const Shop = {
     G.wantFood = false; G.guide = null;
     G.today.lunch = { id, ready: false, eaten: false };
     G.courier = { state: "coming", wait: rand(8, 14) };
-    if (!auto) toast(sv.char === "Deni" ? `🛵 ${f.name} ordered! It'll be here soon.` : `🛵 Deni ordered ${f.name}! It'll be here soon.`);
+    if (!auto) note(sv.char === "Deni" ? `🛵 ${f.name} ordered! It'll be here soon.` : `🛵 Deni ordered ${f.name}! It'll be here soon.`);
     saveProgress(); updateHUD(); Shop.renderDock();
   },
   updateCourier(dt) {
@@ -581,7 +581,7 @@ const Shop = {
       if (st && !onIt && G.waitingFor !== name && st.state !== "back") { c.lost = (c.lost || 0) + dt; if (c.lost > 2) { c.lost = 0; Shop.sendPicker(true); } }
       else c.lost = 0;
     }
-    if (c.state === "coming") { c.wait -= dt; if (c.wait <= 0) { c.state = "in"; c.x = DOOR.x; c.y = DOOR.y; c.path = findPath(DOOR, nearestFree(TABLE_MID.x, 640)); c.dir = 0; c.dist = 0; toast("🛵 The food's here!"); } return; }
+    if (c.state === "coming") { c.wait -= dt; if (c.wait <= 0) { c.state = "in"; c.x = DOOR.x; c.y = DOOR.y; c.path = findPath(DOOR, nearestFree(TABLE_MID.x, 640)); c.dir = 0; c.dist = 0; note("🛵 The food's here!"); } return; }
     if (c.path && c.path.length) {
       const t = c.path[0], dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy), sp = 170 * dt;
       if (d <= sp) { c.x = t.x; c.y = t.y; c.path.shift(); } else { c.x += dx / d * sp; c.y += dy / d * sp; c.dist += sp; c.dir = faceDir(c.dir, dx, dy); }
@@ -621,7 +621,7 @@ const Shop = {
     st.stool = null; st.eatUntil = 0; st.errand = "pickup"; st.hurry = true;
     st.spot = { x: sp.x, y: sp.y, label: "grabbing the food 🛵", face: 3 };
     st.path = findPath(st, st.spot); st.state = "walk"; st.dist = 0; st.until = Infinity;
-    if (!again) toast(`🛵 Food's here! ${name} is grabbing it.`);
+    if (!again) note(`🛵 Food's here! ${name} is grabbing it.`);
   },
   pickUpFood(by) {
     const c = G.courier; if (!c || c.state !== "waiting") return;
@@ -670,7 +670,7 @@ const Shop = {
     l.later = TEAM_ORDER.filter((n) => n !== me && G.npc[n] && Shop.lockedBusy(n)).slice(0, Math.max(0, want - who.length));   // Locked In: they eat once the task is done
     for (const c of G.clients) if (c.sat && c.proj.stage >= 0 && !c.leaving) {   // clients in the meeting room get a bite too
       c.coffee = 100; c.fed = true;
-      setTimeout(() => toast(`🍕 ${c.name} got a slice too. Their patience is full again!`), 1200);
+      setTimeout(() => note(`🍕 ${c.name} got a slice too. Their patience is full again!`), 1200);
     }
     who.forEach((n, k) => {
       const st = G.npc[n], talk = G.world.npcs[n].talk, i = seats[k];
@@ -896,7 +896,7 @@ const Shop = {
   placeHint() {
     const p = G.placing, el = $("#place-hint");
     el.innerHTML = `<span class="em-pill">✏️ EDIT MODE</span>
-      <span class="em-txt">${p.id ? `<b>${Shop.decorDef(p.id).name}</b> — click a green ${Shop.decorDef(p.id).wall ? "wall" : "spot"}` : "Click anything to move it"}</span>
+      <span class="em-txt">${p.id ? `<b>${Shop.decorDef(p.id).name}</b> — ${onPhone() ? "tap" : "click"} a green ${Shop.decorDef(p.id).wall ? "wall" : "spot"}` : `${onPhone() ? "Tap" : "Click"} anything to move it`}</span>
       ${p.id ? `<button class="em-btn" data-a="store">📦 Put away</button>` : ""}<button class="em-btn done" data-a="done">✓ Done <kbd>X</kbd></button>`;
     el.querySelectorAll("[data-a]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); if (b.dataset.a === "done") Shop.stopPlacing(); else Shop.storeHeld(); });
   },
@@ -1155,13 +1155,14 @@ const Shop = {
     G.save.shopTour = true; writeSave(); Shop.renderDock();
     const isDeni = G.save.char === "Deni";
     const steps = [
-      { el: null, text: "First client done! 🎉<br>That unlocks your toolbar on the left. Let me show you what's what." },
+      { el: null, text: onPhone() ? "First client done! 🎉<br>That unlocks the buttons at the bottom. Let me show you what's what." : "First client done! 🎉<br>That unlocks your toolbar on the left. Let me show you what's what." },
       { el: "#btn-shop", text: "This is <b>Zeko's Place</b>: snacks, drinks, groceries and outfits." },
       { el: "#btn-food", text: isDeni ? "This is <b>Wolt</b>. When everyone's hungry, you're our food guy: <b>order lunch</b> here." : "This is <b>Wolt</b>. <b>Deni</b> orders lunch for everyone from here. Better food, better day." },
       { el: "#btn-jobs", text: "<b>Jobs</b> are small goals for today and this week. Finish them for chests 🎁" },
       { el: "#btn-agency", text: "<b>Perks</b> grow the agency: a faster team, better desks, more clients. Buy once, they work by themselves." },
       { el: "#btn-office", text: "<b>Decor</b> is everything for the office: plants, luxe stuff, wall art, floors and walls." },
-      { el: "#btn-road", text: "The <b>Agency Road</b> shows your level. Every level up brings a reward." },
+      onPhone() ? { el: "#hud-me", text: "Tap <b>your picture</b> to open the <b>Agency Road</b>: your level, and a reward every level up." }
+        : { el: "#btn-road", text: "The <b>Agency Road</b> shows your level. Every level up brings a reward." },
       { el: "#hud .energy:not(.water):not(.hunger)", text: "⚡ <b>Energy</b> drops while you work. Coffee or the couch fills it up." },
       { el: ".energy.water", text: "💧 <b>Water</b>: drink at the water machines." },
       { el: ".energy.hunger", text: "🍔 <b>Food</b>: snacks from Zeko's help a bit, lunch from Wolt fills you up." },

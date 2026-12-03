@@ -7,11 +7,13 @@
 const TEAM_LV = [
   null,
   { cost: 0,   text: "Starting level", short: "" },
-  { cost: 90,  text: "+20% time in their mini-game", short: "⏱️ +20% mini-game time", plain: "more time in their mini-game" },
-  { cost: 200, text: "Their tasks pay +15%", short: "💰 +15% task pay", plain: "their tasks pay +15%" },
-  { cost: 360, text: "Never worse than ★★", short: "⭐ never below ★★", plain: "never worse than ★★", need: 4 },
-  { cost: 600, text: "Does their tasks on their own ⚙️", short: "⚙️ works alone", plain: "does their tasks alone ⚙️", need: 6 },
+  { cost: 90,  text: "Their tasks pay +10%", short: "💰 +10% task pay", plain: "their tasks pay +10%" },
+  { cost: 200, text: "Their tasks pay +25%", short: "💰 +25% task pay", plain: "their tasks pay +25%" },
+  { cost: 360, text: "Their tasks pay +40%", short: "💰 +40% task pay", plain: "their tasks pay +40%", need: 4 },
+  { cost: 600, text: "Works alone ⚙️ and their tasks pay +60%", short: "⚙️ works alone · 💰 +60%", plain: "does their tasks alone ⚙️", need: 6 },
 ];
+const TEAM_PAY = [0, 0, 0.10, 0.25, 0.40, 0.60];      // what a teammate's level adds to the pay of their tasks
+// (quiet extras from before, still there: Lv 2 = a bit more time in their mini-game, Lv 4 = never worse than ★★)
 const AUTO_TIME = 18;                     // seconds a Lv 5 teammate needs for a task on their own (speed levels bring it down)
 
 // ---------------------------------------------------------------- client tiers (harder clients, bigger pay)
@@ -95,7 +97,7 @@ const Agency = {
   // ---------------------------------------------------------------- effects used around the game
   timeMult(who) { return Agency.lv(who) >= 2 ? 1.2 : 1; },
   scoreFloor(who, score) { return Agency.lv(who) >= 4 ? Math.max(score, 0.56) : score; },
-  teamBonus(p) { const ts = p.stages.flat(), n = ts.filter((t) => Agency.lv(t.who) >= 3).length; return n ? 1 + 0.15 * n / ts.length : 1; },
+  teamBonus(p) { const ts = p.stages.flat(); return 1 + ts.reduce((sum, t) => sum + TEAM_PAY[Agency.lv(t.who)], 0) / ts.length; },
   drain(c) { return c && c.tier ? TIERS[c.tier].drain : 1; },
   // a new client: shape their project to the tier you're taking
   shapeProject(tpl, proj, client) {
@@ -128,10 +130,10 @@ const Agency = {
       toast("🌙 Closing time! The office is wrapping up."); setTimeout(() => { if (G.state === "play") endDay("closing"); }, 1500); return;
     }
     // 🫙 water delivery
-    if (Agency.has("water")) G.today.cups.forEach((c, i) => { if (c <= 0) { G.today.cups[i] = CUPS_MAX; toast("🫙 Water delivery refilled a machine."); } });
+    if (Agency.has("water")) G.today.cups.forEach((c, i) => { if (c <= 0) { G.today.cups[i] = CUPS_MAX; note("🫙 Water delivery refilled a machine."); } });
     // 🍎 starving and nothing left? the team leaves some fruit
     if (G.hunger <= 10 && !(G.save.kitchenSnacks > 0) && !t.fruitGiven && ((t.lunch && t.lunch.eaten) || G.save.money < 10 || !Shop.unlocked())) {
-      t.fruitGiven = true; G.save.kitchenSnacks = 2; toast("🍎 Deni left some fruit on the kitchen table for you."); saveProgress();
+      t.fruitGiven = true; G.save.kitchenSnacks = 2; note("🍎 Deni left some fruit on the kitchen table for you."); saveProgress();
     }
     // ☕ desk coffee: tired and at (or right next to) your desk? the machine on your desk pours you one, 3 a day
     if (Agency.has("deskcafe") && G.energy <= 70 && (t.deskCups || 0) < 3 && !G.busy && !G.eating && !G.modal) {
@@ -143,7 +145,7 @@ const Agency = {
     }
     // 🤖 coffee robot: a coffee when you're running on empty (a few times a day)
     if (Agency.has("coffee") && !G.robot && G.energy < 25 && (t.robot || 0) < 4 && G.time >= (t.robotAt || 0)) {
-      t.robot = (t.robot || 0) + 1; Agency.sendRobot(); toast("🤖 The Coffee Robot is bringing you a coffee!");
+      t.robot = (t.robot || 0) + 1; Agency.sendRobot(); note("🤖 The Coffee Robot is bringing you a coffee!");
     }
     Agency.updateRobot(dt);
     // 🎧 locked in: a teammate who gets a task sinks into the floor like a ninja and rises from the shadows at their desk
@@ -166,14 +168,14 @@ const Agency = {
       t.lunch.later = t.lunch.later.filter((n) => {
         const st = G.npc[n]; if (!st) return false;
         if (Shop.hasTask(n) || st.state !== "sit") return true;           // still working: later
-        if (Shop.joinLunch(n)) toast(`🍔 ${n} finished up and went to eat.`);
+        if (Shop.joinLunch(n)) note(`🍔 ${n} finished up and went to eat.`);
         return false;
       });
     }
     // 🧊 smart fridge: a free snack when you're very hungry
     if (Agency.has("fridge") && G.hunger < 15 && !G.eating && (t.fridge || 0) < 3) {
       t.fridge = (t.fridge || 0) + 1; G.hunger = Math.min(100, G.hunger + 30);
-      sfx("ok"); floatText(G.player.x, G.player.y - 200, "🧊 +30", "#fff8ef"); toast("🧊 You grabbed a snack from the Smart Fridge.");
+      sfx("ok"); floatText(G.player.x, G.player.y - 200, "🧊 +30", "#fff8ef"); note("🧊 You grabbed a snack from the Smart Fridge.");
     }
     Agency.autoWork(dt);
     Luxe.tick(dt);
@@ -189,7 +191,7 @@ const Agency = {
       t.auto = (t.auto || 0) + dt;
       if (t.auto >= Luxe.autoTime(t.who)) {
         const score = rand(0.62, 1);
-        sfx("ok"); toast(`⚙️ <b>${t.who === G.save.char ? "You" : t.who}</b> finished: ${GAMES[t.game].task} ${starStr(stars(score))}`);
+        sfx("ok"); note(`⚙️ <b>${t.who === G.save.char ? "You" : t.who}</b> finished: ${GAMES[t.game].task} ${starStr(stars(score))}`);
         finishTask(p, t, t.who, score, false, false, true);
       }
     }
@@ -224,11 +226,11 @@ const Agency = {
     const c = m.job; if (!c) return;
     m.job = null; m.cool = G.time + 1.2;
     if (c.leaving || c.mad || !G.clients.includes(c)) return;
-    if (c.proj.stage < 0 && c.state === "waiting") { sfx("ok"); seatClient(c); toast(`💼 ${MANAGER_NAME} greeted <b>${c.name}</b> for you.`); }
+    if (c.proj.stage < 0 && c.state === "waiting") { sfx("ok"); seatClient(c); note(`💼 ${MANAGER_NAME} greeted <b>${c.name}</b> for you.`); }
     else if (c.proj.ready && L >= 3) {
       const o = payout(c);
       sfx("coin"); floatText(c.x, c.y - 200, `+${money(o.total)}`, "#9be7b8");
-      toast(`💼 ${MANAGER_NAME} delivered to <b>${c.name}</b> · +${money(o.total)} ${starStr(o.st)}`);
+      note(`💼 ${MANAGER_NAME} delivered to <b>${c.name}</b> · +${money(o.total)} ${starStr(o.st)}`);
       finishDeliver(c, o.total, o.st);
     } else if (L >= 2 && c.coffee < 45) { c.coffee = 100; sfx("pop"); floatText(c.x, c.y - 200, "☕", "#fff8ef"); Prog.ev("topup"); }   // counts for the coffee goal too
   },
@@ -243,7 +245,7 @@ const Agency = {
     if (r.state === "go" && Math.hypot(r.x - G.player.x, r.y - G.player.y) < 95) {
       r.state = "home"; r.path = findPath(r, r.home); G.today.robotAt = G.time + 40;
       G.energy = Math.min(100, G.energy + 25); sfx("pop"); floatText(G.player.x, G.player.y - 200, "☕ +25 ⚡", "#fff8ef");
-      toast("🤖 Beep boop! Here's your coffee."); return;
+      note("🤖 Beep boop! Here's your coffee."); return;
     }
     if (r.path.length) {
       const tg = r.path[0], dx = tg.x - r.x, dy = tg.y - r.y, d = Math.hypot(dx, dy), sp = 240 * dt;
@@ -306,14 +308,14 @@ const Agency = {
     const sv = G.save; if (!Agency.has("lunch") || sv.woltOff) return false;
     const open = FOODS.filter((f) => sv.day >= f.day && sv.money >= Prog.cost(f.price)), f = open[open.length - 1];   // always the best on the menu
     if (!f) return false;                              // can't afford anything: ask the player instead
-    Shop.order(f.id, true); toast(`🛵 <b>Wolt+</b>: ${sv.char === "Deni" ? "you" : "Deni"} ordered <b>${f.name}</b> for everyone.`);
+    Shop.order(f.id, true); note(`🛵 <b>Wolt+</b>: ${sv.char === "Deni" ? "you" : "Deni"} ordered <b>${f.name}</b> for everyone.`);
     return true;
   },
 
   unlockAt(L) {                        // what this agency level opens up gets a "new" mark on its tab
     if (L < 2) return;
     TEAM_LV.forEach((u, i) => { if (u && u.need === L) Fresh.add(`agency:team:lv${i}`); });
-    TIERS.forEach((T, i) => { if (T.need === L) Fresh.add(`agency:clients:${i}`); });
+    TIERS.forEach((T, i) => { if (T.need === L) Fresh.add(`agency:services:tier${i}`); });
     MANAGER_LV.forEach((m, i) => { if (m && m.need === L) Fresh.add(`agency:services:manager${i}`); });
     for (const [k, v] of Object.entries(SERVICES)) if (v.need === L) Fresh.add(`agency:services:${k}`);
   },
@@ -321,9 +323,12 @@ const Agency = {
   open(tab) {
     if (tab) Agency.tab = tab;
     if (Agency.tab === "perks") Agency.tab = "team";
-    const sub = { team: "Level up your teammates. At level 5 they work alone.", desks: "Better desks: each teammate's tasks pay more.", clients: "Choose who walks in. Tougher clients pay more.", services: "Buy once. They run by themselves.", boosts: "Quick boosts for today only.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
-    UI.win({ icon: "🚀", title: "Perks", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["clients", "🤝", "Clients"], ["services", "🛎️", "Services"], ["boosts", "⚡", "Boosts"]]), tab: Agency.tab,
-      extra: Prog.perkBtn("ag-perkbtn"), body: `<div class="ag-body"></div>${Prog.perksPop()}`, onTab: (k) => Agency.open(k) });
+    if (Agency.tab === "clients") Agency.tab = "services";          // the clients moved in with the services
+    clearInterval(Agency.timer);
+    const sub = { safe: "Money, even while you're away.", team: "Level up your teammates. At level 5 they work alone.", desks: "Better desks: each teammate's tasks pay more.", services: "Bigger clients and handy helpers.", boosts: "Quick boosts for today only.", perks: "Yours for good. You pick a new one at every level-up." }[Agency.tab];
+    UI.win({ icon: "🚀", title: "Perks", sub, theme: "t-agency", tabs: Fresh.tabs("agency", [["safe", "💸", "Money", Safe.on() && Safe.full() ? "!" : ""], ["team", "🧑‍💻", "Team"], ["desks", "🖥️", "Desks"], ["services", "🛎️", "Services"], ["boosts", "⚡", "Boosts"]]), tab: Agency.tab,
+      extra: Prog.perkBtn("ag-perkbtn"), body: `<div class="ag-body"></div>${Prog.perksPop()}`, onTab: (k) => Agency.open(k), onClose: () => clearInterval(Agency.timer) });
+    if (Agency.tab === "safe") Agency.timer = setInterval(() => { if (!$(".sf-body")) return clearInterval(Agency.timer); Safe.paintHero(); }, 100);
     Prog.wirePerks($("#modal-card"));
     Agency.render($(".ag-body"));
     Fresh.show($(".ag-body"));                        // scroll to what's new, it glows with a NEW ribbon
@@ -331,13 +336,17 @@ const Agency = {
   },
   // what the red number on Perks was about: a glowing card with a NEW ribbon (same as new decor)
   nw(key) { return Fresh.has(`agency:${Agency.tab}:${key}`) ? "fresh" : ""; },
-  rib(key) { return Fresh.has(`agency:${Agency.tab}:${key}`) ? `<span class="ribbon fresh">UNLOCKED</span>` : ""; },
+  rib(key) { return Fresh.has(`agency:${Agency.tab}:${key}`) ? `<span class="ribbon fresh">NEW</span>` : ""; },
   btn(key, cost, need) {
     if (G.save.level < need) return `<span class="need">🔒 Level ${need}</span>`;
     return `<button class="sbuy" data-up="${key}" ${G.save.money < cost ? "disabled" : ""}>${bigMoney(cost)}</button>`;
   },
   render(body) {
     const sv = G.save, t = Agency.tab;
+    if (t === "safe") {
+      if (!Safe.on()) { body.innerHTML = `<p class="empty-note">🔒 Finish your first client to switch on the Money Printer.</p>`; return; }
+      Safe.sync(); body.innerHTML = `<div class="sf-body"></div>`; Safe.render(); return;
+    }
     if (t === "boosts") { const was = Shop.tab; Shop.tab = "boosts"; Shop.renderTab(body); Shop.tab = was; return; }
     if (t === "team") {
       body.innerHTML = `<div class="tm2-grid">${TEAM_ORDER.map((n) => {
@@ -352,19 +361,6 @@ const Agency = {
       const owned = Object.keys(sv.perks).filter((id) => sv.perks[id] && PERKS[id]);
       body.innerHTML = owned.length ? `<div class="road-perks">${owned.map((id) => `<div class="rp"><span>${PERKS[id].icon}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></div>`).join("")}</div>`
         : `<p class="empty-note">No perks yet. Level up to pick your first one.</p>`;
-    } else if (t === "clients") {
-      const lp = Prog.levelPay();
-      body.innerHTML = `<div class="tiers">${TIERS.map((T, i) => {
-        const owned = i <= sv.tiersOwned, active = sv.tier === i;
-        const steps = T.minSteps >= 3 ? (T.extra >= 1 ? "4 steps" : T.extra ? "3–4 steps" : "3 steps") : T.minSteps === 2 ? "2–3 steps" : "1–3 steps";
-        const est = Math.round(BASE_PAY[Math.max(2, T.minSteps)] * T.pay * lp / 5) * 5;
-        const act = active ? `<span class="done-tag">✓ Walking in now</span>` : owned ? `<button class="suse" data-tier="${i}">Take these</button>`
-          : i === sv.tiersOwned + 1 ? Agency.btn("tier:" + i, T.cost, T.need) : `<span class="need">🔒 Locked</span>`;
-        const avail = !owned && i === sv.tiersOwned + 1 && sv.level >= T.need;      // you can buy these now: it should look like it
-        return `<div class="tier ${active ? "on" : ""} ${owned ? "" : avail ? "avail" : "locked"} ${Agency.nw(i)}">${Agency.rib(i)}${avail ? `<span class="tr-new">✨ Unlocked</span>` : ""}<span class="tr-ic">${T.icon}</span>
-          <div class="tr-txt"><b>${T.name}</b><small>About ${bigMoney(est)} a project · ${steps}${T.drain > 1 ? " · less patient" : ""}${T.picky ? " · picky" : ""}</small></div>
-          <div class="tr-act">${act}</div></div>`;
-      }).join("")}</div>`;
     } else {
       const M = sv.manager, mn = MANAGER_LV[M + 1], ML = MANAGER_LV.length - 1;
       const steps = MANAGER_LV.slice(1).map((m, k) => `<li class="${k < M ? "on" : k === M ? "nx" : ""}"><i>${k < M ? "✓" : k + 1}</i>${m.text}</li>`).join("");
@@ -384,11 +380,24 @@ const Agency = {
           <div class="mg2-txt"><b>Chill spots <small>${n ? "rest here like on the couch" : "rest closer to your desk"}</small></b><ol class="mg2-steps">${st}</ol></div>
           <div class="mg2-act">${UI.pips(n, first.length)}${nx ? Agency.btn("svc:" + nxId, nx.cost, nx.need) : `<span class="done-tag">✓ All yours</span>`}</div></div>`;
       })();
+      const clientsCard = (() => {                           // 🤝 clients: who walks in. One step per kind; the ones you own can be picked again
+        const lp = Prog.levelPay(), own = sv.tiersOwned, nxI = own + 1, NX = TIERS[nxI], A = TIERS[sv.tier || 0];
+        const est = (T) => bigMoney(Math.round(BASE_PAY[Math.max(2, T.minSteps)] * T.pay * lp / 5) * 5);
+        const stepsOf = (T) => T.minSteps >= 3 ? (T.extra >= 1 ? "4 steps" : T.extra ? "3–4 steps" : "3 steps") : T.minSteps === 2 ? "2–3 steps" : "1–3 steps";
+        const isNew = NX && (Fresh.has(`agency:services:tier${nxI}`) || Fresh.has(`agency:clients:${nxI}`));
+        const st = TIERS.map((T, i) => i <= own
+          ? `<li class="on ${i === sv.tier ? "act" : "pick"}" ${i === sv.tier ? "" : `data-tier="${i}" title="Take these"`}><i>${i === sv.tier ? "✓" : i + 1}</i>${T.name}</li>`
+          : `<li class="${i === nxI ? "nx" : ""}"><i>${i + 1}</i>${T.name}</li>`).join("");
+        const note = NX ? `<small class="mg2-note">Next: <b>${NX.icon} ${NX.name}</b> · about ${est(NX)} a project · ${stepsOf(NX)}${NX.drain > 1 ? " · less patient" : ""}${NX.picky ? " · picky" : ""}</small>` : "";
+        return `<div class="mg2 clients owned ${isNew ? "fresh" : ""}">${isNew ? `<span class="ribbon fresh">NEW</span>` : ""}<div class="sv-art"><span>${A.icon}</span></div>
+          <div class="mg2-txt"><b>Clients <small>${A.name} walk in · about ${est(A)} a project</small></b><ol class="mg2-steps">${st}</ol>${note}</div>
+          <div class="mg2-act">${UI.pips(own + 1, TIERS.length)}${NX ? Agency.btn("tier:" + nxI, NX.cost, NX.need) : `<span class="done-tag">✓ All yours</span>`}</div></div>`;
+      })();
       const anyOn = Agency.has("anywhere"), AW = SERVICES.anywhere;    // 🛍️ eat anywhere: one step, same wide look
       const anyCard = `<div class="mg2 anyw ${anyOn ? "owned" : ""} ${Agency.nw("anywhere")}">${Agency.rib("anywhere")}<div class="sv-art">${Shop.icon("takeout")}</div>
           <div class="mg2-txt"><b>Eat anywhere <small>${anyOn ? "lunch comes to you" : "no trip to the kitchen"}</small></b><ol class="mg2-steps"><li class="${anyOn ? "on" : "nx"}"><i>${anyOn ? "✓" : 1}</i>Eat your Wolt lunch wherever you are</li></ol></div>
           <div class="mg2-act">${UI.pips(anyOn ? 1 : 0, 1)}${anyOn ? `<span class="done-tag">✓ Yours</span>` : Agency.btn("svc:anywhere", AW.cost, AW.need)}</div></div>`;
-      body.innerHTML = `<div class="mg2 ${M ? "owned" : ""} ${Agency.nw("manager" + (M + 1))}">${Agency.rib("manager" + (M + 1))}<div class="sv-art"><canvas class="mgr" width="32" height="32"></canvas></div>
+      body.innerHTML = `${clientsCard}<div class="mg2 ${M ? "owned" : ""} ${Agency.nw("manager" + (M + 1))}">${Agency.rib("manager" + (M + 1))}<div class="sv-art"><canvas class="mgr" width="32" height="32"></canvas></div>
           <div class="mg2-txt"><b>${MANAGER_NAME} <small>your manager</small></b><ol class="mg2-steps">${steps}</ol></div>
           <div class="mg2-act">${UI.pips(M, ML)}${mn ? Agency.btn("manager", mn.cost, mn.need) : `<span class="done-tag">✓ Max level</span>`}</div></div>
         ${chill}${anyCard}
@@ -413,19 +422,19 @@ const Agency = {
     if (kind === "team") {
       const L = Agency.lv(id), nx = TEAM_LV[L + 1]; if (!nx || !pay(nx.cost)) return;
       sv.team[id] = L + 1; sfx("done");
-      toast(L + 1 >= 5 ? `⚙️ <b>${id}</b> is Lv 5! They'll do their tasks on their own now.` : `⬆️ <b>${id}</b> is now Lv ${L + 1}: ${nx.text}`);
+      note(L + 1 >= 5 ? `⚙️ <b>${id}</b> is Lv 5! They'll do their tasks on their own now.` : `⬆️ <b>${id}</b> is now Lv ${L + 1}: ${nx.text}`);
     } else if (kind === "tier") {
       const i = +id; if (!pay(TIERS[i].cost)) return;
-      sv.tiersOwned = i; sv.tier = i; sfx("done"); toast(`${TIERS[i].icon} <b>${TIERS[i].name}</b> unlocked! They'll start walking in.`);
+      sv.tiersOwned = i; sv.tier = i; sfx("done"); note(`${TIERS[i].icon} <b>${TIERS[i].name}</b> unlocked! They'll start walking in.`);
     } else if (kind === "manager") {
       const nx = MANAGER_LV[sv.manager + 1]; if (!nx || !pay(nx.cost)) return;
-      sv.manager++; sfx("done"); toast(sv.manager === 1 ? `💼 You hired <b>${MANAGER_NAME}</b>! She'll greet clients for you.` : `💼 ${MANAGER_NAME} levelled up: ${nx.text.toLowerCase()}.`);
+      sv.manager++; sfx("done"); note(sv.manager === 1 ? `💼 You hired <b>${MANAGER_NAME}</b>! She'll greet clients for you.` : `💼 ${MANAGER_NAME} levelled up: ${nx.text.toLowerCase()}.`);
     } else if (kind === "shoes") {
       const nx = SHOES_LV[(sv.shoes || 0) + 1]; if (!nx || !pay(nx.cost)) return;
-      sv.shoes = (sv.shoes || 0) + 1; sfx("done"); toast(`👟 <b>${nx.text}</b> on! You walk ${Math.round(nx.sp * 100)}% faster.`);
+      sv.shoes = (sv.shoes || 0) + 1; sfx("done"); note(`👟 <b>${nx.text}</b> on! You walk ${Math.round(nx.sp * 100)}% faster.`);
     } else if (kind === "svc") {
       if (!pay(SERVICES[id].cost)) return;
-      sv.services[id] = true; sfx("done"); toast(`${SERVICES[id].icon} <b>${SERVICES[id].name}</b> is active!`);
+      sv.services[id] = true; sfx("done"); note(`${SERVICES[id].icon} <b>${SERVICES[id].name}</b> is active!`);
       if (id === "midbag") Bags.block();
       if (id === "lunch") { sv.woltOff = false; Shop.renderDock(); }
       if (id === "nona") { sv.cat = true; G.cat = G.cat || Shop.newCat(); }

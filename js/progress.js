@@ -4,20 +4,27 @@
 "use strict";
 
 // ================================================================== perks (pick 1 of 3 at every level-up)
+// old: true = not offered any more (they were about comfort, not money). If you already own one it still works.
 const PERKS = {
-  espresso: { icon: "☕", name: "Double Shot",    desc: "Coffee gives +30 ⚡ instead of +15." },
-  nap:      { icon: "🛋️", name: "Power Nap",      desc: "The couch recharges you twice as fast." },
+  rush:     { icon: "⚡", name: "Rush Fee",       desc: "Deliver while they still have half their coffee: +20% pay." },
+  whale:    { icon: "🐋", name: "Whale Hunter",   desc: "VIP, Boss and Diamond clients pay +25%." },
+  jackpot:  { icon: "🎰", name: "Jackpot",        desc: "1 in 10 clients pays ×3." },
+  cheque:   { icon: "🧾", name: "Bonus Cheque",   desc: "Every evening: +10% of what you earned that day." },
+  interest: { icon: "🏦", name: "Interest",       desc: "Every evening: +5% of your money." },
+  night:    { icon: "🌙", name: "Night Shift",    desc: "Your Money Printer runs 50% faster." },
+  espresso: { icon: "☕", name: "Double Shot",    desc: "Coffee gives +30 ⚡ instead of +15.", old: true },
+  nap:      { icon: "🛋️", name: "Power Nap",      desc: "The couch recharges you twice as fast.", old: true },
   talker:   { icon: "💬", name: "Smooth Talker",  desc: "Every client pays +15%." },
   tips:     { icon: "🫶", name: "Tip Magnet",     desc: "Coffee tips are 50% bigger." },
   vibes:    { icon: "⏳", name: "Good Vibes",     desc: "Clients lose patience 25% slower." },
   stamina:  { icon: "🔋", name: "Stamina",        desc: "Your energy drains 20% slower." },
-  steady:   { icon: "🎯", name: "Steady Hands",   desc: "+20% time in every mini-game." },
+  steady:   { icon: "🎯", name: "Steady Hands",   desc: "+20% time in every mini-game.", old: true },
   lucky:    { icon: "🍀", name: "Lucky Break",    desc: "10% chance a task is an instant ★★★." },
-  camel:    { icon: "🐫", name: "Camel",          desc: "Hydration drains 30% slower." },
-  stomach:  { icon: "🍔", name: "Iron Stomach",   desc: "Hunger drains 25% slower." },
+  camel:    { icon: "🐫", name: "Camel",          desc: "Hydration drains 30% slower.", old: true },
+  stomach:  { icon: "🍔", name: "Iron Stomach",   desc: "Hunger drains 25% slower.", old: true },
   feet:     { icon: "👟", name: "Fast Feet",      desc: "You walk 12% faster." },
   learner:  { icon: "📚", name: "Fast Learner",   desc: "+20% XP from everything." },
-  team:     { icon: "🤝", name: "Team Player",    desc: "Helping a teammate gives you +6 ⚡." },
+  team:     { icon: "🤝", name: "Team Player",    desc: "Helping a teammate gives you +6 ⚡.", old: true },
   haggler:  { icon: "🪙", name: "Haggler",        desc: "Everything at Zeko's is 15% cheaper." },
   early:    { icon: "🌅", name: "Early Bird",     desc: "The first client arrives right away and pays +25%." },
   overachiever: { icon: "📋", name: "Overachiever", desc: "One extra daily quest every day." },
@@ -164,7 +171,7 @@ const Prog = {
     let k = 0; const iv = setInterval(() => { if (++k > 3) clearInterval(iv); sfx(k % 2 ? "coin" : "tick"); }, 140);
     card.querySelector(".actions button").onclick = () => { sfx("pop"); $("#modal-card").classList.remove("glowbox"); closeModal(); Prog.picking = false; };
   },
-  perkChoices() { return Object.keys(PERKS).filter((id) => !Prog.has(id) && (!PERKS[id].min || G.save.level >= PERKS[id].min)); },
+  perkChoices() { return Object.keys(PERKS).filter((id) => !PERKS[id].old && !Prog.has(id) && (!PERKS[id].min || G.save.level >= PERKS[id].min)); },
   pickPerk(rerolled) {
     const sv = G.save, pool = Prog.perkChoices();
     if (!pool.length) { sv.picks = 0; sv.money += 250; toast("🃏 You own every perk! +$250 instead."); saveProgress(); return; }
@@ -176,7 +183,7 @@ const Prog = {
       ${canReroll ? `<div class="actions" style="justify-content:center"><button class="btn secondary" id="pk-roll">🎲 Reroll</button></div>` : ""}</div>`);
     card.querySelectorAll(".perk").forEach((b) => b.onclick = () => {
       sv.perks[b.dataset.p] = true; sv.picks--; sfx("done"); closeModal(); Prog.picking = false; saveProgress(); Shop.renderDock();
-      toast(`${PERKS[b.dataset.p].icon} <b>${PERKS[b.dataset.p].name}</b> unlocked!`);
+      note(`${PERKS[b.dataset.p].icon} <b>${PERKS[b.dataset.p].name}</b> unlocked!`);
     });
     const rr = card.querySelector("#pk-roll"); if (rr) rr.onclick = () => { sfx("pop"); closeModal(); Prog.pickPerk(true); };
   },
@@ -191,7 +198,15 @@ const Prog = {
   timeMult() { return Prog.has("steady") ? 1.2 : 1; },
   tipMult() { return Prog.has("tips") ? 1.5 : 1; },
   cost(p) { return Prog.has("haggler") ? Math.round(p * 0.85) : p; },
-  drainMult(c) { return Agency.drain(c) * (Prog.has("vibes") ? 0.75 : 1) * (c && (c.vip || c.diamond) ? 1.3 : 1) * (c && c.boss ? 0.8 : 1) / Boost.mult("calm"); },
+  safeMult() { return (Prog.has("night") ? 1.5 : 1) * Boost.mult("safe"); },
+  // the evening bonuses (Bonus Cheque, Interest): [icon, name, dollars]. Interest never pays more than a good day does.
+  evening(earned) {
+    const out = [], sv = G.save;
+    if (Prog.has("cheque") && earned > 0) out.push(["🧾", "Bonus cheque", Math.round(earned * 0.1)]);
+    if (Prog.has("interest") && sv.money > 0) out.push(["🏦", "Interest", Math.round(Math.min(sv.money * 0.05, Math.max(Prog.expectedDay(), earned) * 1.5))]);
+    return out.filter((x) => x[2] > 0);
+  },
+  drainMult(c) { return Agency.drain(c) * (onPhone() ? 0.75 : 1) * (Prog.has("vibes") ? 0.75 : 1) * (c && (c.vip || c.diamond) ? 1.3 : 1) * (c && c.boss ? 0.8 : 1) / Boost.mult("calm"); },
   lucky() { return Prog.has("lucky") && Math.random() < 0.1; },
   payParts(c) {                                   // [label, multiplier] for each bonus on this delivery
     const parts = [];
@@ -204,6 +219,9 @@ const Prog = {
     const lx = Boost.mult("pay"); if (lx > 1) parts.push([`💎 Luxe +${Math.round((lx - 1) * 100)}%`, lx]);
     if (Prog.golden()) parts.push(["✨ Golden Hour ×2", 2]);
     if (Prog.has("talker")) parts.push(["💬 +15%", 1.15]);
+    if (Prog.has("whale") && (c.vip || c.boss || c.diamond)) parts.push(["🐋 Whale +25%", 1.25]);
+    if (Prog.has("rush") && c.coffee >= 50) parts.push(["⚡ Rush +20%", 1.2]);
+    if (Prog.has("jackpot")) { if (c.jackpot == null) c.jackpot = Math.random() < 0.1; if (c.jackpot) parts.push(["🎰 Jackpot ×3", 3]); }
     if (c.early) parts.push(["🌅 +25%", 1.25]);
     if (Prog.unlocked("legend")) parts.push(["🐐 +20%", 1.2]);
     return parts;
@@ -252,7 +270,7 @@ const Prog = {
       q.have = q.max ? Math.max(q.have, amount) : q.have + amount; changed = true;
       if (q.have >= q.n) {
         q.done = true; q.have = q.n; q.claimed = false; sfx("done");
-        toast(`✅ Goal done: <b>${q.text}</b> · claim it in 📋 Jobs`);
+        note(`✅ Goal done: <b>${q.text}</b> · claim it in 📋 Jobs`);
         Shop.renderDock();
       }
     }
@@ -264,7 +282,7 @@ const Prog = {
     q.claimed = true; G.save.money += Prog.qCash(q); sfx("coin"); Prog.addXP(q.xp, true);
     if (t.quests.every((x) => x.done && x.claimed !== false) && !t.allQuests) {
       t.allQuests = true; t.dayChest = false;
-      setTimeout(() => { sfx("done"); toast("🎉 <b>All of today's goals done!</b> Your daily chest is ready in 📋 Jobs."); }, 700);
+      setTimeout(() => { sfx("done"); note("🎉 <b>All of today's goals done!</b> Your daily chest is ready in 📋 Jobs."); }, 700);
     }
     updateHUD(); saveProgress(); Shop.renderDock();
   },
@@ -305,11 +323,11 @@ const Prog = {
       const extra = pick(["post", "spot", "video"]);
       proj.stages.push([{ game: extra, who: assignWho(extra), done: false, score: 0 }]);
       proj.title = "Big launch"; proj.persona = "chill"; proj.base = Math.max(proj.base, BASE_PAY[3]) * 1.4;
-      return toast(`🏢 <b>Boss client!</b> ${c.name} from ${proj.brief.business} wants a big launch. Pays ×3.`);
+      return note(`🏢 <b>Boss client!</b> ${c.name} from ${proj.brief.business} wants a big launch. Pays ×3.`);
     }
     const r = Math.random(), vipOdds = 0.18 * (Prog.has("vipmag") ? 2 : 1) * Boost.mult("vip");
-    if (Prog.unlocked("diamond") && r < 0.05) { c.diamond = true; t.vipOwed = false; return toast(`💎 <b>Diamond client!</b> ${c.name} pays ×4. Don't keep them waiting!`); }
-    if (Prog.unlocked("vip") && (r < vipOdds || t.vipOwed)) { c.vip = true; t.vipOwed = false; return toast(`👑 <b>VIP client!</b> ${c.name} pays ×2, but they're impatient.`); }
+    if (Prog.unlocked("diamond") && r < 0.05) { c.diamond = true; t.vipOwed = false; return note(`💎 <b>Diamond client!</b> ${c.name} pays ×4. Don't keep them waiting!`); }
+    if (Prog.unlocked("vip") && (r < vipOdds || t.vipOwed)) { c.vip = true; t.vipOwed = false; return note(`👑 <b>VIP client!</b> ${c.name} pays ×2, but they're impatient.`); }
     return null;
   },
   tag(c) { return c.diamond ? "💎 " : c.boss ? "🏢 " : c.vip ? "👑 " : ""; },

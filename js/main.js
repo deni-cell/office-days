@@ -109,9 +109,10 @@ function clientPortraitURL(idx) {
 // ================================================================== UI: toasts, modal, dialog
 function toast(text) {
   const d = document.createElement("div"); d.className = "toast"; d.innerHTML = text;
-  const box = $("#toasts"); while (box.children.length >= 3) box.firstChild.remove();
+  const box = $("#toasts"); while (box.children.length >= (onPhone() ? 1 : 3)) box.firstChild.remove();
   box.appendChild(d); setTimeout(() => d.remove(), 3300);
 }
+function note(text) { if (!onPhone()) toast(text); }       // news you can already see on screen: a phone has no room for it
 function say(text, dur) { G.bubble = { text: String(text).replace(/<[^>]+>/g, ""), t: 0, dur: dur || Math.min(5, 2.4 + text.length * 0.03) }; }
 function headPos() {
   const p = G.player, w = G.world.npcs[G.save.char], seat = G.eating || (G.sitting && G.sitting.where === "stool" ? G.sitting : null);
@@ -338,7 +339,7 @@ function titleScreen(view = "home") {
     panel.className = "menu-panel v-" + v;
     if (v === "home") {
       panel.innerHTML = `${sv ? `<button class="menu-continue" id="t-cont"><img src="${portraitURL(sv.char)}" alt=""><span class="mc-txt"><b>Continue as ${sv.char}</b>
-          <small>Day ${sv.day} · Lv ${sv.level || 1} ${rankOf(sv.level || 1)} · ${money(sv.money)}</small></span><span class="mc-go">▶</span></button>`
+          <small>${onPhone() ? `Day ${sv.day} · Level ${sv.level || 1}` : `Day ${sv.day} · Lv ${sv.level || 1} ${rankOf(sv.level || 1)} · ${money(sv.money)}`}</small></span><span class="mc-go">▶</span></button>`
         : `<button class="menu-continue start" id="t-new">${icTile("play", "#37c46c")}<span class="mc-txt"><b>Start a new game</b><small>Pick who you are and open the office</small></span><span class="mc-go">▶</span></button>`}
         <div class="menu-grid">${sv ? `<button class="mbtn" data-go="saves">${icTile("saves", "#4d8df0")}<span>Saves</span></button>` : ""}
           <button class="mbtn" data-go="how">${icTile("how", "#8a5cf6")}<span>How to play</span></button></div>`;
@@ -370,15 +371,18 @@ function titleScreen(view = "home") {
   show(view === "saves" && !sv ? "home" : view);
 }
 
+// a phone has no keys: the same hint, said for fingers
+function onPhone() { return typeof Phone !== "undefined" && Phone.on; }
 // how to play, as pictures: the four steps with the real markers, the three bars, the keys (title screen + pause menu)
 function howHTML() {                    // one row of pictures, a few words each: the marker says the rest
-  const steps = [["greet", "Say hi", "Press E at the client"], ["task", "Help the team", "Play their mini-game"],
+  const steps = [["greet", "Say hi", onPhone() ? "Tap the client" : "Press E at the client"], ["task", "Help the team", "Play their mini-game"],
     ["deliver", "Deliver", "Get paid"], ["grow", "Grow", "Level up, decorate"]];
   const bar = (ic, v, c) => `<span><em>${ic}</em><i style="--v:${v};--c:${c}"></i></span>`;
   return `<div class="how2">
     <div class="h2-steps">${steps.map(([k, t, d], i) => `${i ? `<i class="h2-arrow">›</i>` : ""}<div class="h2-step"><canvas class="h2-pic" data-how="${k}" width="120" height="150"></canvas><b>${t}</b><small>${d}</small></div>`).join("")}</div>
     <div class="h2-alive"><div class="h2-bars">${bar("⚡", "78%", "#ffcf4a")}${bar("💧", "52%", "#4db6f2")}${bar("🍔", "30%", "#f08a3c")}</div><b>Keep them up until 18:00</b></div>
-    <div class="h2-keys"><span><kbd>WASD</kbd> walk</span><span><kbd>E</kbd> interact</span><span><kbd>Esc</kbd> pause</span></div></div>`;
+    <div class="h2-keys">${onPhone() ? `<span><kbd>Tap</kbd> walk, talk, use</span><span><kbd>Drag</kbd> look around</span><span><kbd>Pinch</kbd> zoom</span>`
+      : `<span><kbd>WASD</kbd> walk</span><span><kbd>E</kbd> interact</span><span><kbd>Esc</kbd> pause</span>`}</div></div>`;
 }
 function paintHow(root) {
   const me = (G.save && G.save.char) || "Deni", mate = me === "Gimi" ? "Ado" : "Gimi";
@@ -459,7 +463,7 @@ function startDay() {
   renderProjects(); renderCurseBadge();
   if (G.forceIntro || !introSeen()[G.save.char]) setTimeout(runIntro, 600);   // a new game always gets the full tour
   G.forceIntro = false;
-  toast(G.today.clients ? `☀️ Welcome back! ${G.today.clients}/${dayGoal(G.save.day)} clients done today.` : `☀️ Day ${G.save.day} · ${dayGoal(G.save.day)} clients to go!`);
+  note(G.today.clients ? `☀️ Welcome back! ${G.today.clients}/${dayGoal(G.save.day)} clients done today.` : `☀️ Day ${G.save.day} · ${dayGoal(G.save.day)} clients to go!`);
 
 }
 
@@ -480,6 +484,8 @@ async function endDay(reason) {
   const dayXP = t.xp || 0, qs = t.quests || [], qDone = qs.filter((q) => q.done).length;
   const lvUp = sv.level - (t.lvStart == null ? sv.level : t.lvStart), need = Prog.need(sv.level), pct = Math.min(100, sv.xp / need * 100);
   const avg = t.tasks ? t.stars / t.tasks : 0, chests = Prog.chests();
+  const extra = Prog.evening(t.earned || 0);                       // Bonus Cheque / Interest: paid right now
+  for (const x of extra) sv.money += x[2];
   sv.day += 1; sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
 
   // six bright tiles, nothing else: each pops in, its number counts up, a goal you hit gets a sticker
@@ -496,6 +502,7 @@ async function endDay(reason) {
           ${tile("👥", `${cnt(t.clients)}/${goal}`, "clients", "", t.clients >= goal)}
           ${tile("⭐", t.tasks ? starStr(Math.round(avg)) : "—", `${t.tasks} task${t.tasks === 1 ? "" : "s"}`, "stars", t.tasks > 0 && avg >= 2.5)}
         </div>
+        ${extra.length ? `<div class="de-extra">${extra.map(([ic, n, v]) => `<span>${ic} ${n} <b>+${money(v)}</b></span>`).join("")}</div>` : ""}
         ${best ? `<div class="de-mvp"><img src="${portraitURL(best[0])}" alt=""><span><b>${best[0]}</b> was your teammate of the day</span></div>` : ""}
       </div>
       <div class="de-lv"><span class="de-lvn">LV <b>${sv.level}</b></span><div class="de-lvbar"><i></i></div><span class="de-lvxp">+${dayXP.toLocaleString()} XP</span>${lvUp > 0 ? `<em>⬆ Level up!</em>` : ""}</div>
@@ -589,14 +596,14 @@ async function runIntro() {
     { who: host, text: `Hey ${me}, welcome in! ☀️<br>Let me show you around.`, spots: [] },
     ...(Tut.on() ? [] : [                               // a new game learns this live, with its first client
       { who: host, text: "Clients walk in through this door, into the <b>meeting room</b>.", spots: ["door"] },
-      { who: host, text: "They sit at this table. Walk up and press <b>E</b> to say hi 👋", spots: ["table"] },
+      { who: host, text: onPhone() ? "They sit at this table. <b>Tap them</b> to say hi 👋" : "They sit at this table. Walk up and press <b>E</b> to say hi 👋", spots: ["table"] },
       { who: host, text: `A ❗ means a teammate needs you. Go to their desk and do your part.`, spots: ["mate"], bang: mate },
       { who: host, text: "Done? Bring it back to the client 📦 and get paid 💰", spots: ["table"] }]),
     { who: host, text: "Grab a coffee here any time. ☕", spots: ["coffee"] },
     { who: host, text: "Water keeps you 💧 hydrated.", spots: ["waterK", "waterL"] },
     { who: host, text: "Tired? Rest on the couch.", spots: ["couch"] },
     { who: me, text: `Hi, I'm ${me} — ${SHORT_ROLE[me]}.<br>This is my desk!`, spots: [me] },
-    { who: me, text: Tut.on() ? `Let's wait for our first client. 👀<br><span class="soft">WASD to walk · E to talk</span>` : `${dayGoal(G.save.day)} clients today. Let's go! 💪<br><span class="soft">WASD to walk · E to talk</span>`, spots: [] },
+    { who: me, text: Tut.on() ? `Let's wait for our first client. 👀<br><span class="soft">${onPhone() ? "Tap to walk · tap people to talk" : "WASD to walk · E to talk"}</span>` : `${dayGoal(G.save.day)} clients today. Let's go! 💪<br><span class="soft">${onPhone() ? "Tap to walk · tap people to talk" : "WASD to walk · E to talk"}</span>`, spots: [] },
   ];
   const modal = $("#modal");
   modal.classList.add("tour"); $("#hud").hidden = true;
@@ -650,12 +657,12 @@ const Tut = {
     const steps = {
       in: [{ text: `📣 Your first client just walked in!<br>Clients always come in through this door.`, spots: [[MEET_DOOR.x - 120, 0, MEET_DOOR.x + 120, MEET_DOOR.y + 60]] }],
       hi: [{ text: `That's <b>${c.name}</b> from ${p.brief.business.replace(/\.$/, "")}. They wait at the meeting table.`, spots: [SPOT.table] },
-           { text: `Walk over and press <b>E</b> to say hi 👋`, spots: [SPOT.table] }],
+           { text: onPhone() ? `<b>Tap ${c.name}</b> to walk over and say hi 👋` : `Walk over and press <b>E</b> to say hi 👋`, spots: [SPOT.table] }],
       task: [{ text: `This card is the project. ${c.name} needs a <b>${p.title.toLowerCase()}</b>: just one task.`, el: "#projects .pcard, #projects > *" },
              { text: `<b>${who}</b> does that part. See the <b class='h2-bang'>!</b> over the desk?`, spots: desk ? [desk] : [], bang: who },
-             { text: `Walk to ${who} and press <b>E</b>. You'll play a quick mini-game together 🎮`, spots: desk ? [desk] : [] }],
+             { text: onPhone() ? `<b>Tap ${who}</b>. You'll play a quick mini-game together 🎮` : `Walk to ${who} and press <b>E</b>. You'll play a quick mini-game together 🎮`, spots: desk ? [desk] : [] }],
       deliver: [{ text: `Nice work! 🎉 The ${p.title.toLowerCase()} is ready.`, spots: [] },
-                { text: `Bring it back to <b>${c.name}</b>: walk to the meeting table and press <b>E</b> 📦`, spots: [SPOT.table] }],
+                { text: onPhone() ? `Bring it back: <b>tap ${c.name}</b> at the meeting table 📦` : `Bring it back to <b>${c.name}</b>: walk to the meeting table and press <b>E</b> 📦`, spots: [SPOT.table] }],
     }[k];
     Tut.busy = true;
     guideCards(host, steps).then(() => { Tut.busy = false; });
@@ -733,7 +740,7 @@ function spawnClient() {
   Agency.shapeProject(tpl, proj, client);
   G.clients.push(client); G.projects.push(proj); G.nextSpawn = G.clock + rand(22, 38) / Boost.mult("flow");
   if (Prog.dressClient(client, proj)) sfx("done");
-  else { sfx("ok"); toast(`🚪 A new client walked in: <b>${client.name}</b> from ${brief.business}`); }
+  else { sfx("ok"); note(`🚪 A new client walked in: <b>${client.name}</b> from ${brief.business}`); }
   renderProjects();
 }
 // fair: of everyone who can do it, the one with the fewest tasks today gets it (a coin flip between equals)
@@ -920,7 +927,7 @@ async function clientAction(c) {
 }
 function seatClient(c) {                          // after hello: the project starts (they're already sitting in the meeting room)
   c.proj.stage = 0; c.state = "seated";
-  if (G.tutorial === 1) { G.tutorial = 2; if (!Tut.on()) setTimeout(() => toast("Follow the ❗ marker — one step at a time"), 1500); }
+  if (G.tutorial === 1) { G.tutorial = 2; if (!Tut.on()) setTimeout(() => note("Follow the ❗ marker — one step at a time"), 1500); }
   renderProjects();
 }
 
@@ -1223,7 +1230,7 @@ function updateTeam(dt) {
           const task = activeTasks().find((x) => x.t.who === name), sp = G.world.npcs[name].talk;
           const near = G.world.npcs[name].talks.some((q) => Math.hypot(G.player.x - q[0], G.player.y - q[1]) < 260);
           if (task && near && !G.modal && G.state === "play") doTask(task, name);
-          else toast(`✅ ${name} is back at their desk!`);
+          else note(`✅ ${name} is back at their desk!`);
         }
       }
     }
@@ -1433,15 +1440,30 @@ function patienceLeft(c) {        // real seconds until the client's coffee runs
   if (curseOn("patience")) return 5999;
   return c.coffee / (MIN_PER_SEC * 0.5 * PERSONALITIES[c.proj.persona].drain * Prog.drainMult(c) * (curseOn("golden") ? 2 : 1));
 }
+// a phone has no room for cards: one small chip per client. Their face, their name, the time left. Tap it and you walk to their next step.
+function renderChips(el) {
+  const html = G.projects.map((p) => {
+    const c = p.client;
+    let timer = "";
+    const st = p.stage < 0 ? `<i class="pc-st">👋 New</i>` : p.ready ? `<i class="pc-st pay">💰 Done</i>` : "";
+    if (p.stage >= 0) {
+      const left = patienceLeft(c), m = Math.floor(left / 60), sec = Math.floor(left % 60);
+      timer = curseOn("patience") ? `<span class="cd frozen">⏳</span>` : left <= 0 ? `<span class="cd grumpy">😤</span>` : `<span class="cd ${left < 30 ? "low" : ""}">${m}:${String(sec).padStart(2, "0")}</span>`;
+    }
+    return `<div class="pcard chip ${c.diamond ? "diamond" : c.boss ? "boss" : c.vip ? "vip" : ""}"><img src="${clientPortraitURL(c.idx)}" alt=""><b class="pc-n">${c.name}</b>${st}${timer}</div>`;
+  }).join("");
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
 function renderProjects() {
   const me = G.save ? G.save.char : "";
   const el = $("#projects");
+  if (onPhone()) return renderChips(el);
   if (!G.projects.length) {
     if (G.state !== "play") { el.innerHTML = ""; el.dataset.h = ""; return; }
     const ghost = clientPortraitURL(G.ghostIdx ?? (G.ghostIdx = Math.floor(Math.random() * G.img.clients.length)));
     const html = `<div class="pcard waiting"><img class="ghost" src="${ghost}"><div class="pc-body">
       <div class="pc-top"><span class="pc-name">No client yet</span><span class="cd new">…</span></div>
-      <div class="pc-what">Waiting for a client to walk in</div></div></div>`;
+      <div class="pc-what">${onPhone() ? "Waiting for a client" : "Waiting for a client to walk in"}</div></div></div>`;
     if (el.innerHTML !== html) el.innerHTML = html;
     el.dataset.h = "";
     return;
@@ -1491,8 +1513,8 @@ function updateHUD() {
   $("#hud-day").textContent = `Day ${G.save.day}`;
   const tm = $("#hud-time"), ck = G.clock; tm.textContent = fmtTime(Math.min(ck, DAY_END));     // the hour warms up as closing gets near
   tm.classList.toggle("mid", ck >= DAY_END - 180 && ck < DAY_END - 60); tm.classList.toggle("late", ck >= DAY_END - 60 && ck < DAY_END - 30); tm.classList.toggle("end", ck >= DAY_END - 30);
-  tm.parentNode.classList.toggle("closing", ck >= DAY_END - 30 && ck < DAY_END);
-  $("#hud-goal").textContent = `${G.today.clients}/${dayGoal(G.save.day)} clients`;
+  tm.closest(".clock").classList.toggle("closing", ck >= DAY_END - 30 && ck < DAY_END);
+  $("#hud-goal").textContent = `${G.today.clients}/${dayGoal(G.save.day)}${onPhone() ? "" : " clients"}`;
   $("#hud-money").textContent = money(G.save.money);
   Prog.renderHUD();
   const e = $("#hud-energy"); e.style.width = G.energy + "%"; e.classList.toggle("low", G.energy < 25);
@@ -1511,6 +1533,7 @@ function update(dt) {
     const p = G.player, k = control ? G.keys : {};
     let vx = (k.ArrowRight || k.d ? 1 : 0) - (k.ArrowLeft || k.a ? 1 : 0);
     let vy = (k.ArrowDown || k.s ? 1 : 0) - (k.ArrowUp || k.w ? 1 : 0);
+    if (!vx && !vy && control && typeof Phone !== "undefined") { const st = Phone.steer(dt); if (st) { vx = st.x; vy = st.y; } }      // phone: walking a tapped path
     if (G.eating || G.busy) { vx = 0; vy = 0; }
     if (G.sitting && (vx || vy)) { standUp(); vx = 0; vy = 0; }
     p.moving = !!(vx || vy);
@@ -1633,6 +1656,7 @@ function camStep(dt) {
     const m = 40, w = x1 - x0 + 2 * m, h = y1 - y0 + 2 * m;
     const ts = clamp(Math.min(cv.width * 0.5 / w, cv.height * 0.6 / h), baseView.s, baseView.s * 3);
     tgt = { s: ts, ox: cv.width * 0.4 - ((x0 + x1) / 2) * ts, oy: cv.height * 0.5 - ((y0 + y1) / 2) * ts };
+    if (typeof Phone !== "undefined" && Phone.on) tgt = Phone.tourView(marks);          // phone: normal zoom, in the space above the bubble
   }
   const k = 1 - Math.pow(0.002, dt);           // smooth, ~1s to settle
   if (Math.abs(view.s - tgt.s) < 1e-4 && Math.abs(view.ox - tgt.ox) < 0.5 && Math.abs(view.oy - tgt.oy) < 0.5) view = { ...tgt };
@@ -1679,7 +1703,7 @@ function drawShadow(x, y) {
   ctx.fillStyle = "rgba(40,30,50,.28)";
   ctx.beginPath(); ctx.ellipse(ox + x * s, oy + y * s, 38 * s, 11 * s, 0, 0, Math.PI * 2); ctx.fill();
 }
-function marker(x, y, kind, t, up) {            // up: the tail points up (the marker sits under what it's about)
+function marker(x, y, kind, t, up, who) {       // up: the tail points up (the marker sits under what it's about). who: whose task (a phone shows their face)
   const { s, ox, oy } = view, bob = Math.sin(t * 5) * 6;
   const X = ox + x * s, Y = oy + (y + bob) * s, R = 22 * s;
   ctx.fillStyle = kind === "lock" ? "#cfc6d4" : kind === "coffee" ? "#fff8ef" : kind === "food" ? "#4cb6f2" : "#ffcf4a";
@@ -1736,7 +1760,7 @@ function render(t) {
       }, over: () => {
         if (st.ninja) return;
         const top = st.y - 61 * S;
-        if (tasks.some((x) => x.t.who === n)) { outlineWalker(G.img[n], st.moving ? [1, 0, 2, 0][Math.floor(st.dist / 30) % 4] : 0, st.dir, st.x, st.y, t); marker(st.x, top - 6, "task", t); nameTag(st.x, st.y + 24, n, true); }
+        if (tasks.some((x) => x.t.who === n)) { outlineWalker(G.img[n], st.moving ? [1, 0, 2, 0][Math.floor(st.dist / 30) % 4] : 0, st.dir, st.x, st.y, t); marker(st.x, top - 6, "task", t, false, n); nameTag(st.x, st.y + 24, n, true); }
         else if (Shop.npcMark(n)) { marker(st.x, top - 6, "cigs", t); nameTag(st.x, st.y + 24, n, true); }
         else if (Math.hypot(G.player.x - st.x, G.player.y - st.y) < 220) nameTag(st.x, st.y + 24, n, false);
       } });
@@ -1755,10 +1779,10 @@ function render(t) {
       if (tasks.some((x) => x.t.who === n)) {
         outlineAtDesk(n, w, Math.floor(t * 3.1 + i * 0.5) % 2, t);
         const ap = Agency.autoProgress(n);
-        if (ap != null) busyBar(hx - 18, hy - 60, ap, "⚙️"); else marker(hx, hy - 20, "task", t);
+        if (ap != null) busyBar(hx - 18, hy - 60, ap, "⚙️"); else marker(hx, hy - 20, "task", t, false, n);
         nameTag(hx, w.sitY + 200, n, true);
       }
-      else if (G.tourBang === n) { outlineAtDesk(n, w, Math.floor(t * 3.1 + i * 0.5) % 2, t); marker(hx, hy - 20, "task", t); nameTag(hx, w.sitY + 200, n, true); }
+      else if (G.tourBang === n) { outlineAtDesk(n, w, Math.floor(t * 3.1 + i * 0.5) % 2, t); marker(hx, hy - 20, "task", t, false, n); nameTag(hx, w.sitY + 200, n, true); }
       else if (Shop.npcMark(n)) { marker(hx, hy - 20, "cigs", t); nameTag(hx, w.sitY + 200, n, true); }
       else if (Shop.smoking(n)) nameTag(hx, w.sitY + 200, `${n} 🚬`, false);
       else if (Math.hypot(G.player.x - w.talk[0], G.player.y - w.talk[1]) < 200) nameTag(hx, w.sitY + 200, n, false);
@@ -1827,7 +1851,7 @@ function render(t) {
         const w = G.world.npcs[me];
         if (!(G.sitting && G.sitting.where === "desk")) outlineChair(me, w, t);
         const ap = Agency.autoProgress(me);
-        if (ap != null) busyBar(w.sitX + 54, w.sitY - 64, ap, "⚙️"); else marker(w.sitX + 72, w.sitY - 24, "task", t);
+        if (ap != null) busyBar(w.sitX + 54, w.sitY - 64, ap, "⚙️"); else marker(w.sitX + 72, w.sitY - 24, "task", t, false, G.save.char);
         nameTag(w.sitX + 72, w.sitY + 200, "Your desk", true);
       }
       if (G.busy) drawBusy(t);

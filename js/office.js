@@ -147,7 +147,7 @@ const Office = {
     }
     let late = 0;
     for (let L = 2; L <= Math.min(sv.level || 1, ROAD_MAX); L++) if (!Prog.queue.includes(L)) late += Office.giveLevel(L);   // (a level-up still waiting to be shown hands over its own)
-    if (late) setTimeout(() => toast(`🎁 ${late} Road reward${late > 1 ? "s" : ""} waiting for you in Office.`), 2600);
+    if (late) setTimeout(() => note(`🎁 ${late} Road reward${late > 1 ? "s" : ""} waiting for you in Office.`), 2600);
     Office.apply();
   },
   gifts(L) { const r = ROAD[L]; return r && r.gift ? r.gift : []; },
@@ -433,6 +433,6 @@ const Office = {
   use(kind, id) {                      // put it on and close the window, so you see it right away
     if (!Office.owned(kind, id)) return;
     G.save.style[kind] = id; saveProgress(); UI.close(); Office.apply(); sfx("done");
-    const it = Office.def(kind, id); toast(`✨ New ${STYLE_WORD[kind]}: ${it.name}${it.boost ? ` · ${boostText(...it.boost)}` : ""}`);
+    const it = Office.def(kind, id); note(`✨ New ${STYLE_WORD[kind]}: ${it.name}${it.boost ? ` · ${boostText(...it.boost)}` : ""}`);
   },
 };

@@ -12,7 +12,7 @@ const RANKS = [
 const rankOf = (lv) => RANKS[Math.min(lv, RANKS.length - 1)] || RANKS[1];
 
 // ---------------------------------------------------------------- "new!" marks: things you just got or just unlocked
-// A key is "window:tab:thing" ("shop:decor:trophy", "office:floor:oak", "agency:clients:2"). The dock shows a red number
+// A key is "window:tab:thing" ("shop:decor:trophy", "office:floor:oak", "agency:services:tier2"). The dock shows a red number
 // per window, the window opens on the tab that has the new thing, the card glows, and looking at a tab clears its marks
 const Fresh = {
   all() { const sv = G.save; return sv ? (sv.fresh = sv.fresh || {}) : {}; },
@@ -21,7 +21,7 @@ const Fresh = {
   keys(pre) { return Object.keys(Fresh.all()).filter((k) => k.startsWith(pre)); },
   count(pre) { return Fresh.keys(pre).length; },
   tab(win) { const k = Fresh.keys(win + ":")[0]; return k ? k.split(":")[1] : null; },      // where to lead you
-  ALIAS: { "office:decor:": ["office:luxe:", "office:art:"], "shop:snacks:": ["shop:drinks:"], "shop:groceries:": ["shop:extras:"] },     // tabs that were merged into one
+  ALIAS: { "office:decor:": ["office:luxe:", "office:art:"], "shop:snacks:": ["shop:drinks:"], "shop:groceries:": ["shop:extras:"], "agency:services:": ["agency:clients:"] },     // tabs that were merged into one
   tabs(win, tabs) { return tabs.map((t) => { if (t[3]) return t; const p = `${win}:${t[0]}:`; return [t[0], t[1], t[2], [p, ...(Fresh.ALIAS[p] || [])].reduce((n, q) => n + Fresh.count(q), 0) || ""]; }); },
   seen(pre) {                          // you've looked at it: the marks go (the cards on screen keep their glow until redrawn)
     const all = Fresh.all(), pres = [pre, ...(Fresh.ALIAS[pre] || [])]; let n = 0;

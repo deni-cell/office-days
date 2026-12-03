@@ -52,7 +52,7 @@ const Weekly = {
       q.have = Math.min(q.n, q.have + amount);
       if (q.have >= q.n) {
         q.done = true; q.claimed = false; sfx("done");
-        toast(`🗓️ Weekly goal done: <b>${q.text}</b> · claim it in 📋 Jobs`);
+        note(`🗓️ Weekly goal done: <b>${q.text}</b> · claim it in 📋 Jobs`);
         Shop.renderDock();
       }
     }
@@ -60,8 +60,8 @@ const Weekly = {
   claim(i) {
     const sv = G.save, q = sv.weekly && sv.weekly.goals[i]; if (!q || !Prog.claimable(q)) return;
     q.claimed = true; sv.money += q.cash; Prog.addXP(q.xp, true); sfx("coin");
-    toast(`🗓️ <b>${q.text}</b> · +${q.xp} XP · ${money(q.cash)}`);
-    if (sv.weekly.goals.every((x) => x.done && x.claimed !== false)) setTimeout(() => toast("🎁 <b>All weekly goals done!</b> Open your chest in Jobs → This week."), 1200);
+    note(`🗓️ <b>${q.text}</b> · +${q.xp} XP · ${money(q.cash)}`);
+    if (sv.weekly.goals.every((x) => x.done && x.claimed !== false)) setTimeout(() => note("🎁 <b>All weekly goals done!</b> Open your chest in Jobs → This week."), 1200);
     updateHUD(); saveProgress(); Shop.renderDock();
   },
   claimLeft() { const w = G.save.weekly; if (w) w.goals.forEach((q, i) => { if (Prog.claimable(q)) Weekly.claim(i); }); },
@@ -73,9 +73,9 @@ const Weekly = {
 const Jobs = {
   tab: "quests", timer: 0, greeted: false,
   toClaim() { return (G.today && G.today.quests || []).filter((q) => Prog.claimable(q)).length; },
-  badge() { return G.save && G.save.jobs ? Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0) + Jobs.ready().length + (Jobs.idle() ? 1 : 0) + (Safe.on() && Safe.full() ? 1 : 0) : 0; },
+  badge() { return G.save && G.save.jobs ? Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0) + Jobs.ready().length + (Jobs.idle() ? 1 : 0) : 0; },
   idle() { const sv = G.save; return !!(sv && sv.jobs && sv.shopTour && Shop.unlocked() && sv.jobs.length < Jobs.slots()); },     // someone could start a team job
-  bestTab() { return Jobs.toClaim() || Prog.dayChestReady() ? "quests" : Jobs.ready().length || Jobs.idle() ? "contracts" : Safe.on() && Safe.full() ? "safe" : "quests"; },
+  bestTab() { return Jobs.toClaim() || Prog.dayChestReady() ? "quests" : Jobs.ready().length || Jobs.idle() ? "contracts" : "quests"; },
 
   init() { const sv = G.save; sv.jobs = sv.jobs || []; sv.daily = sv.daily || { last: "", streak: 0 }; },
   dateStr(ms) { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
@@ -122,10 +122,10 @@ const Jobs = {
     const now = Date.now();
     for (const j of sv.jobs) if (!j.told && now >= j.end) {
       j.told = true; sfx("done"); Shop.renderDock();
-      toast(`📦 <b>${CONTRACTS.find((c) => c.id === j.id).name}</b> is finished! Collect it in Jobs.`);
+      note(`📦 <b>${CONTRACTS.find((c) => c.id === j.id).name}</b> is finished! Collect it in Jobs.`);
     }
     const idle = Jobs.idle();                   // the team has a free hand: say it once, the Jobs button keeps a badge until you start one
-    if (idle && !Jobs.wasIdle && !Jobs.ready().length) { sfx("pop"); toast("👥 The team is free. Start a <b>Team job</b> in 📋 Jobs."); }
+    if (idle && !Jobs.wasIdle && !Jobs.ready().length) { sfx("pop"); note("👥 The team is free. Start a <b>Team job</b> in 📋 Jobs."); }
     if (idle !== Jobs.wasIdle) Shop.renderDock();
     Jobs.wasIdle = idle;
   },
@@ -146,13 +146,15 @@ const Jobs = {
       if (r.pick) sv.picks = (sv.picks || 0) + 1;
       sfx("coin"); setTimeout(() => sfx("done"), 150);
       UI.close(); saveProgress(); updateHUD();
-      toast(`🎁 Daily reward: <b>${r.text}</b>. Come back tomorrow for day ${(idx + 1) % DAILY.length + 1}!`);
+      note(`🎁 Daily reward: <b>${r.text}</b>. Come back tomorrow for day ${(idx + 1) % DAILY.length + 1}!`);
       if (r.chest) Prog.openChest(0, 1, null, "Bonus chest");
     };
   },
 
   // ---------------------------------------------------------------- the Jobs window: one row per job (Start → bar → Collect) + today's goals
   open(tab) {
+    if (tab === "safe") return Agency.open("safe");         // the Safe moved to Perks
+    if (Jobs.tab === "safe") Jobs.tab = "quests";
     if (tab === "weekly") tab = "quests";                   // "This week" is gone
     if (Jobs.tab === "weekly") Jobs.tab = "quests";
     if (tab) Jobs.tab = tab;
@@ -160,7 +162,7 @@ const Jobs = {
     UI.win({ icon: "📋", title: "Jobs", theme: "t-jobs", tab: Jobs.tab,
       sub: { quests: "Small goals for today. Finish them all to open the daily chest.", weekly: "Bigger goals for this week. Finish them all for a chest.",
         contracts: "The team works on these while you're away.", safe: "Earns money even when the game is closed. Come back and collect it." }[Jobs.tab],
-      tabs: [["quests", "⭐", "Today", (Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0)) || `${qd}/${qs.length}`], ["contracts", "📦", "Team jobs", rdy || (Jobs.idle() ? "!" : "")], ["safe", "💰", "Safe", Safe.on() && Safe.full() ? "!" : ""]],
+      tabs: [["quests", "⭐", "Today", (Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0)) || `${qd}/${qs.length}`], ["contracts", "📦", "Team jobs", rdy || (Jobs.idle() ? "!" : "")]],
       body: `<div class="jb-body"></div>`, onTab: (k) => Jobs.open(k), onClose: () => clearInterval(Jobs.timer) });
     Jobs.render();
     clearInterval(Jobs.timer);

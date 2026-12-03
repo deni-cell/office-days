@@ -1,0 +1,368 @@
+/* Office Days — phone mode (body.phone). Portrait screen, tap to play. The computer version never loads any of this:
+   every rule sits under .phone, which phone.js only switches on for a phone (or ?phone=1). */
+
+/* ---------------------------------------------------------------- the page: the whole screen, nothing scrolls or zooms */
+#btn-set { display: none; }
+html.phone, body.phone { height: var(--vh, 100%); min-height: var(--vh, 100%); background: #1d1a22; }
+body.phone { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+body.phone #world { touch-action: none; }
+body.phone #hud, body.phone #modal, body.phone #screen, body.phone #fade, body.phone #dayend, body.phone #roadmap, body.phone #nightfall { bottom: auto; height: var(--vh, 100%); }
+
+/* ---------------------------------------------------------------- top band: you, settings, the three bars, the day */
+body.phone #hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--pmap, 150px); background: #1d1a22; box-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
+body.phone #hud .stats { top: calc(env(safe-area-inset-top, 0px) + 8px); left: 16px; right: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; row-gap: 8px; font-size: 14px; opacity: 1 !important; }
+body.phone #hud .stats > .me { grid-column: 1 / -1; width: auto; margin-right: 74px; }
+body.phone #hud .stats > #hud-curse { grid-column: 1 / -1; }
+body.phone #hud-next { display: none !important; }
+body.phone .me { min-width: 0; gap: 10px; padding: 4px 12px 4px 4px; border-radius: 40px 16px 16px 40px; border-width: 3px; }
+body.phone .me-ring { width: 50px; height: 50px; }
+body.phone .me-ring img { width: 37px; height: 37px; }
+body.phone .me-ring b { min-width: 26px; height: 22px; font-size: 12px; right: -7px; bottom: -5px; border-width: 2px; }
+body.phone .me-info { min-width: 0; }
+body.phone .me-rank { font-size: 11px; }
+body.phone .stats .money, body.phone #hud-money { font-size: 18px; }
+body.phone .stats .money { gap: 6px; }
+body.phone .me-xp { font-size: 11px; }
+body.phone .energy { gap: 5px; font-size: 13px; min-width: 0; }
+body.phone .energy .bar { flex: 1; width: auto; min-width: 0; height: 12px; border-width: 2px; border-radius: 7px; }
+body.phone #btn-set { display: grid; place-items: center; position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); right: 16px; width: min(60px, 15.5vw); height: min(60px, 15.5vw); box-sizing: border-box; pointer-events: auto; cursor: pointer;
+  background: #2fb5a0; border: 3px solid #2b2230; border-radius: 16px; box-shadow: 0 4px 0 #2b2230; padding: 0; }
+body.phone #btn-set svg, body.phone #btn-set .dk-ic { width: 32px; height: 32px; }
+body.phone #btn-set:active { transform: translateY(3px); box-shadow: 0 1px 0 #2b2230; }
+/* under the dark band, floating over the office: the day as one slim chip, each task as a small chip (their face > who to go to, time left) */
+body.phone .clock { top: calc(var(--pmap, 130px) + 8px); left: 16px; right: auto; transform: none; height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px;
+  font-size: 12.5px; line-height: 1; white-space: nowrap; max-width: none; background: rgba(29, 26, 34, .92); border: 2px solid #2b2230; border-radius: 999px; box-shadow: 0 2px 0 rgba(0,0,0,.35); overflow: visible; }
+body.phone .clock .ck-sep { white-space: pre; }
+body.phone .clock .hud-end { display: none; }
+body.phone .clock .ck-b { display: flex; align-items: center; gap: 5px; }
+body.phone .clock .ck-b::before { content: "\1F465"; font-size: 12px; }
+body.phone .clock .hpill { margin: 0; font-size: 10px; padding: 0 6px; border-width: 2px; box-shadow: none; }
+body.phone #projects { top: calc(var(--pmap, 130px) + 8px); bottom: auto; left: auto; right: 16px; width: auto; transform: none; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 5px; opacity: 1 !important; }
+body.phone .pcard.chip { width: auto; height: 30px; box-sizing: border-box; gap: 5px; padding: 0 4px 0 3px; border-width: 2px; border-radius: 999px; box-shadow: 0 2px 0 var(--line); pointer-events: auto; cursor: pointer; }
+body.phone .pcard.chip img { width: 22px; height: 22px; border-radius: 50%; border-width: 2px; box-sizing: border-box; background: #fff; }
+body.phone .pcard.chip .pc-n { font-size: 12.5px; font-weight: 800; line-height: 1; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.phone .pcard.chip .pc-st { font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; color: #7a6f80; padding-right: 5px; }
+body.phone .pcard.chip .pc-st.pay { color: #1f8a4f; padding-right: 0; }
+body.phone .pcard.chip .cd { font-size: 9px; padding: 3px 5px; margin: 0; border-radius: 6px; }
+body.phone .pcard.chip:active { transform: translateY(2px); box-shadow: none; }
+body.phone #toasts { top: calc(var(--pstack, var(--pmap, 150px)) + 8px); width: calc(100% - 32px); max-width: none; gap: 6px; }
+body.phone .toast { font-size: 14px; }
+body.phone #quests { display: none !important; }
+
+/* ---------------------------------------------------------------- bottom: the dock, the tasks above it, what you can do above those */
+body.phone #dock { left: 0; right: 0; bottom: 0; top: auto !important; transform: none !important; flex-direction: row; justify-content: flex-start; gap: 10px;
+  padding: 10px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: #1d1a22; box-shadow: 0 -2px 0 rgba(0,0,0,.35); }
+body.phone .dock-btn { width: min(60px, 15.5vw); height: min(60px, 15.5vw); border-radius: 16px; }
+/* Jobs lives in the top band, next to you (the nav bar keeps the four shops, and settings on the far right) */
+body.phone #btn-jobs { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 16px; width: 64px; height: 64px; box-sizing: border-box; margin: 0; }
+body.phone.paged #btn-jobs { display: none; }
+body.phone .dock-btn:hover { transform: none; }
+body.phone #btn-road { display: none; }
+body.phone #prompt { bottom: calc(var(--pbot, 90px) + var(--ptask, 0px) + 10px); pointer-events: auto; cursor: pointer; width: max-content; max-width: calc(100% - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center;
+  font-size: 15px; font-weight: 800; padding: 9px 18px; background: #ffd23f; color: #2b2230; text-shadow: none; border: 3px solid #2b2230; border-radius: 999px; box-shadow: 0 4px 0 #2b2230; }
+body.phone #prompt b { display: none; }
+body.phone #prompt:active { transform: translateX(-50%) translateY(3px); box-shadow: 0 1px 0 #2b2230; }
+
+/* ---------------------------------------------------------------- Lav / Gimi talking: one small bubble, always in the same place */
+body.phone #modal.tour .card { left: 16px !important; right: 16px; top: auto !important; bottom: var(--tourb, 110px); width: auto; padding: 0; transition: none; animation: none; }
+body.phone .tour-card { grid-template-columns: auto 1fr; gap: 8px; align-items: end; }
+body.phone .tour-card .pic canvas { width: 46px; height: 46px; border-width: 2px; }
+body.phone .tour-card .tour-txt { padding: 7px 12px 9px; border-width: 2px; border-radius: 16px 16px 16px 5px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+body.phone .tour-card .tour-txt .who { font-size: 12px; }
+body.phone .tour-card .tour-txt p { font-size: 14px; line-height: 1.3; }
+body.phone .tour-card .tour-nav { margin-top: 0; }
+body.phone .tour-card .tour-nav .btn { font-size: 14px; padding: 6px 16px; border-width: 2px; box-shadow: 0 3px 0 var(--line); }
+body.phone.touring #toasts { opacity: 0; pointer-events: none; transition: opacity .2s; }
+
+/* ---------------------------------------------------------------- title + who are you: everything on one screen */
+body.phone #screen { padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+body.phone .select { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+body.phone .sel-top { margin-bottom: 10px; flex: none; gap: 8px; }
+body.phone .sel-top h2 { font-size: 18px; text-shadow: 0 3px 0 var(--line); }
+body.phone .menu-top .mback { flex: none; padding: 7px 12px; font-size: 14px; }
+body.phone .menu-top .mt-pad { display: none; }
+body.phone .select .grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; padding: 4px 4px 8px; }
+body.phone .who-card { padding: 8px 6px 9px; }
+body.phone .who-card:hover { transform: none; }
+body.phone .who-card canvas { width: 81px; height: 108px; }
+body.phone .who-card h3 { font-size: 17px; margin-top: 2px; }
+body.phone .who-card .role { font-size: 11px; }
+body.phone .select .go { flex: none; margin-top: 10px; }
+body.phone .select .go .btn { width: 100%; font-size: 17px; padding: 12px; }
+
+/* ---------------------------------------------------------------- windows: 16px from the sides, never taller than the screen, the inside scrolls */
+body.phone #modal { padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 12px); --mh: calc(var(--vh, 100vh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
+body.phone #modal .card { width: 100%; max-width: 100%; max-height: var(--mh); }
+body.phone #modal .card.winbox, body.phone #modal .card.winbox.wide { width: 100%; border-width: 3px; border-radius: 18px; box-shadow: 0 6px 0 var(--line), 0 14px 30px rgba(0,0,0,.45); }
+body.phone #modal .card.winbox.fixed { width: 100%; height: min(680px, var(--mh)); }
+body.phone .wnd { max-height: var(--mh); }
+body.phone .card.fixed .wnd { max-height: none; }
+body.phone .wnd .win-head { padding: 8px 10px; gap: 8px; border-bottom-width: 3px; }
+body.phone .wnd .win-ic { width: 36px; height: 36px; font-size: 20px; border-width: 2px; border-radius: 11px; box-shadow: 0 2px 0 var(--th-d); }
+body.phone .wnd .win-ttl h2 { font-size: 18px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 0 var(--th-d); }
+body.phone .wnd .win-ttl p { display: none; }
+body.phone .wnd .win-wallet { gap: 5px; padding: 4px 10px 4px 6px; border-width: 2px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+body.phone .wnd .win-wallet span { font-size: 14px; }
+body.phone .wnd .win-wallet b { font-size: 11px; }
+body.phone .wnd .win-x { width: 34px; height: 34px; font-size: 16px; border-width: 2px; border-radius: 10px; box-shadow: 0 2px 0 var(--th-d); }
+body.phone .wnd .win-tabs { padding: 7px 8px; gap: 4px; border-bottom-width: 3px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+body.phone .wnd .win-tabs::-webkit-scrollbar { display: none; }
+body.phone .wnd .wtab { flex: 1 0 auto; padding: 5px 6px; font-size: 11.5px; gap: 3px; border-width: 2px; }
+body.phone .wnd .wtab span { font-size: 12px; }
+body.phone .wnd .wtab i { padding: 2px 4px; font-size: 7px; }
+body.phone .wnd .win-body { padding: 10px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* cards: three to a row */
+body.phone .wnd .c2-grid, body.phone .wnd .of-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.phone .wnd .c2 { padding: 6px 6px 7px; gap: 3px; border-radius: 13px; border-width: 2px; }
+body.phone .wnd .c2-pic { height: 46px; font-size: 28px; border-radius: 9px; }
+body.phone .wnd .c2-pic img { max-height: 40px; }
+body.phone .wnd .c2-name { font-size: 13px; min-height: 0; }
+body.phone .wnd .c2-line { font-size: 11px; min-height: 28px; line-height: 1.25; }
+body.phone .wnd .sbuy, body.phone .wnd .suse { font-size: 12px; padding: 6px 4px; border-radius: 9px; box-shadow: 0 2px 0 var(--line); }
+
+/* ---------------------------------------------------------------- someone talking to you: same small bubble as the tutorial, just above the dock */
+body.phone #modal:has(.msg) { place-items: center; background: rgba(29, 26, 34, .45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+body.phone .msg { gap: 8px; }
+body.phone .msg-row { gap: 8px; }
+body.phone .msg .pic canvas { width: 46px; height: 46px; border-width: 2px; }
+body.phone .msg-bub { padding: 7px 12px 9px; border-width: 2px; border-radius: 16px 16px 16px 5px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+body.phone .msg-who b { font-size: 12px; } body.phone .msg-who span { font-size: 11px; }
+body.phone .msg-body p { font-size: 14px; line-height: 1.3; }
+body.phone .reply { font-size: 14px; padding: 7px 14px; border-width: 2px; box-shadow: 0 3px 0 var(--line); }
+
+/* ---------------------------------------------------------------- perks: team, desks, clients, services */
+body.phone .win-head .ag-perkbtn { padding: 5px 10px; font-size: 12px; }
+body.phone .wnd .tm2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.phone .wnd .tm2 { padding: 8px 6px 7px; gap: 3px; border-width: 2px; border-radius: 13px; }
+body.phone .wnd .tm2 img { width: 44px; height: 44px; }
+body.phone .wnd .tm2 > b { font-size: 14px; }
+body.phone .wnd .tm2 .pips i { width: 10px; height: 10px; }
+body.phone .wnd .tm2 .pips { gap: 3px; }
+body.phone .wnd .tm2 small { font-size: 10.5px; min-height: 28px; line-height: 1.25; }
+body.phone .wnd .tm2 small b { font-size: 10.5px; }
+body.phone .wnd .tm2 .ds-now { font-size: 11px; }
+body.phone .wnd .tiers { gap: 8px; }
+body.phone .wnd .tier { padding: 8px 10px; gap: 9px; border-width: 2px; border-radius: 13px; }
+body.phone .wnd .tier .tr-ic { font-size: 28px; width: 40px; height: 40px; }
+body.phone .wnd .tier .tr-txt b { font-size: 15px; }
+body.phone .wnd .tier .tr-txt small { font-size: 11.5px; line-height: 1.25; }
+body.phone .wnd .tier .done-tag, body.phone .wnd .tier .need { font-size: 11px; }
+body.phone .wnd .mg2 { padding: 9px 10px; gap: 8px 10px; border-width: 2px; border-radius: 13px; }
+body.phone .wnd .mg2 .sv-art, body.phone .wnd .sv2 .sv-art { width: 50px; height: 50px; border-radius: 12px; }
+body.phone .wnd .mg2 .sv-art canvas, body.phone .wnd .mg2 .sv-art img, body.phone .wnd .mg2 .sv-art svg { max-width: 40px; max-height: 40px; }
+body.phone .wnd .sv-art span { font-size: 28px; }
+body.phone .wnd .mg2-txt > b { font-size: 15px; }
+body.phone .wnd .mg2-txt > b small { font-size: 11.5px; }
+body.phone .wnd .mg2-steps { display: flex; flex-wrap: wrap; gap: 4px; }
+body.phone .wnd .mg2-steps li { font-size: 11px; padding: 2px 8px 2px 3px; min-height: 0; }
+body.phone .wnd .mg2-steps li i { width: 16px; height: 16px; font-size: 9px; }
+body.phone .wnd .sv2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.phone .wnd .sv2 { padding: 8px 6px 7px; gap: 3px; border-width: 2px; border-radius: 13px; }
+body.phone .wnd .sv2 > b { font-size: 13px; line-height: 1.15; }
+body.phone .wnd .sv2 > small { font-size: 10.5px; line-height: 1.25; min-height: 0; }
+body.phone .wnd .hintline { font-size: 12px; }
+body.phone .wnd.t-agency .win-ic { display: none; }
+
+/* ---------------------------------------------------------------- decor: one row of filters, compact cards */
+body.phone .dfilt { top: -10px; margin: -10px -10px 8px; padding: 8px 10px 7px; gap: 6px; }
+body.phone .dsearch { padding: 4px 10px; border-radius: 10px; }
+body.phone .dchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 3px; }
+body.phone .dchips::-webkit-scrollbar { display: none; }
+body.phone .dchip { flex: none; font-size: 12px; padding: 4px 9px; gap: 4px; }
+body.phone .dsec + .dsec { margin-top: 14px; }
+body.phone .dsec > h4 { font-size: 15px; margin: 0 2px 6px; gap: 6px; }
+body.phone .dsec > h4 small { font-size: 11px; }
+body.phone .dsec .c2 { min-height: 0; }
+body.phone .dsec .c2-pic { height: 50px; } body.phone .dsec .c2-pic img { max-height: 44px; }
+body.phone .wnd .c2-badge { font-size: 9px; padding: 1px 5px; top: -5px; right: -5px; }
+body.phone .wnd .c2.c2fill .c2-pic, body.phone .wnd .c2.c2fill .c2-pic img { height: 54px; }
+body.phone .wnd .c2-line .own-tag { font-size: 10px; }
+body.phone .wnd .duo { gap: 4px; }
+body.phone .wnd .c2-act .speek { width: 30px; height: 30px; flex: none; padding: 0; border-radius: 9px; }
+body.phone .wnd .c2-act .speek svg { width: 16px; height: auto; }
+body.phone .wnd .c2-act .sbuy { min-width: 0; flex: 1 1 auto; font-size: 11px; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- outfits: who + model on top, the clothes scroll underneath */
+body.phone .wnd .win-body:has(> .o3) { overflow: hidden; display: flex; }
+body.phone .o3.wr2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+body.phone .o3.wr2 .o3-stage, body.phone .o3.wr2 .o3-stage.final { grid-template-columns: 164px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 204px; padding: 10px; gap: 10px; align-items: center; border-radius: 14px; }
+body.phone .o3.wr2 .o3-faces { grid-template-columns: repeat(4, 1fr); gap: 5px; align-self: center; }
+body.phone .o3.wr2 .o3-face { padding: 2px; border-radius: 9px; }
+body.phone .o3.wr2 .o3-mid { height: 100%; gap: 6px; min-width: 0; }
+body.phone .o3.wr .o3-spot { min-height: 0; }
+body.phone .o3.wr .o3-offer .o3-name { font-size: 14px; }
+body.phone .o3.wr .o3-act .sbuy.big, body.phone .o3.wr .o3-wear, body.phone .o3.wr .o3-why, body.phone .o3-now { padding: 7px 6px; font-size: 12px; border-radius: 9px; }
+body.phone .o3-need { font-size: 11px; margin-top: 3px; }
+body.phone .o3-bonus { padding: 2px 10px 2px 3px; gap: 6px; } body.phone .o3-bonus b { font-size: 12px; } body.phone .o3-bonus .ob-ic { width: 22px; height: 22px; font-size: 12px; }
+body.phone .o3.wr2 .wr-slots { gap: 4px; margin-bottom: 6px; }
+body.phone .wr-slot { font-size: 10.5px; padding: 5px 2px; gap: 2px; }
+body.phone .wr-slot span { font-size: 13px; }
+body.phone .o3.wr2 .wr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+body.phone .o3.wr2 .wr-tile { padding: 5px 3px 6px; gap: 3px; border-radius: 10px; }
+body.phone .wr-tile b { font-size: 11px; min-height: 0; }
+body.phone .wnd .c2-act:has(.speek) { gap: 4px; }
+body.phone .wnd .c2-act:has(.speek) .speek { width: 26px; height: 28px; }
+body.phone .wnd .c2-act:has(.speek) .sbuy { font-size: 9px; padding-left: 2px; padding-right: 2px; letter-spacing: 0; }
+
+/* ---------------------------------------------------------------- the safe */
+body.phone .sf-how { padding: 10px 8px 10px; margin-bottom: 10px; border-radius: 14px; }
+body.phone .sf-how-t { font-size: 10px; margin-bottom: 8px; white-space: nowrap; }
+body.phone .sf-steps { gap: 4px; align-items: flex-start; }
+body.phone .sf-si { width: 40px; height: 40px; border-radius: 11px; }
+body.phone .sf-si .dk-ic, body.phone .sf-si svg { width: 28px; height: 28px; }
+body.phone .sf-step b { font-size: 12px; line-height: 1.15; }
+body.phone .sf-arr { margin-top: 8px; font-size: 20px; }
+body.phone .sf-hero { gap: 10px; padding: 10px; margin-bottom: 10px; border-radius: 14px; }
+body.phone .sf-pic { width: 60px; height: 60px; border-radius: 12px; }
+body.phone .sf-mid { gap: 5px; }
+body.phone .sf-amt b { font-size: 16px; }
+body.phone .sf-amt span { font-size: 13px; }
+body.phone .sf-line { font-size: 11.5px; }
+body.phone .sf-get { height: auto; padding: 9px 8px; font-size: 13px; }
+
+/* ---------------------------------------------------------------- the road: Back, the name, My perks, on one line */
+body.phone .rm-top { gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 28px; justify-content: flex-start; }
+body.phone .rm-top .rm-back { position: static; }
+body.phone .rm-back, body.phone .rm-perkbtn { padding: 8px 12px; font-size: 14px; border-radius: 12px; }
+body.phone .rm-perkbtn i { font-size: 12px; padding: 1px 7px; }
+body.phone .rm-top h2 { display: block; position: static; transform: none; margin: 0; flex: 1; min-width: 0; text-align: center; font-size: 11px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+body.phone .rm-top .rm-gap { display: none; }
+body.phone .rm-find { right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
+body.phone .wnd .tier .tr-new { left: auto; right: 10px; top: -10px; font-size: 10px; padding: 2px 8px; }
+body.phone .wnd .tier:has(.tr-new) { margin-top: 6px; }
+body.phone .rm-perks-h { flex-wrap: wrap; gap: 4px 10px; padding: 10px 12px; }
+body.phone .rm-perks-h b { font-size: 18px; flex: 1; }
+body.phone .rm-perks-h span { order: 3; flex: 0 0 100%; font-size: 12px; }
+body.phone .rm-perks-x { width: 34px; height: 34px; }
+body.phone .rm-perks-box .road-perks { padding: 12px; }
+
+/* ================================================================ PAGES: shop, lunch, jobs, perks, decor fill the screen; the dock stays as the nav bar */
+body.phone.paged #modal { display: block; padding: env(safe-area-inset-top, 0px) 0 calc(var(--pbot, 96px) - 6px); background: #1d1a22; }
+body.phone.paged #modal .card.winbox, body.phone.paged #modal .card.winbox.wide, body.phone.paged #modal .card.winbox.fixed { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+body.phone.paged #modal .card.winbox > .wnd { height: 100%; max-height: none; }
+body.phone.paged .wnd > .win-body { flex: 1 1 auto; min-height: 0; }
+body.phone.paged .wnd > .win-head { padding-left: 16px; padding-right: 16px; }
+body.phone.paged .wnd > .win-tabs { padding-left: 12px; padding-right: 12px; }
+body.phone.paged .wnd > .win-body { padding-left: 16px; padding-right: 16px; padding-bottom: 22px; }
+/* the HUD comes above the page, but only the three bars (a thin strip on top) and the dock show */
+body.phone.paged #hud { z-index: 6; }
+body.phone.paged #hud::before, body.phone.paged #hud .clock, body.phone.paged #projects, body.phone.paged #prompt, body.phone.paged #place-hint { visibility: hidden; }
+body.phone.paged #btn-set { opacity: .62; }
+body.phone.paged #hud .stats { display: none; }
+body.phone.paged #dock { background: #1d1a22; padding-top: 10px; box-shadow: 0 -3px 0 #0f0d13; }
+body.phone.paged #dock .dock-btn { opacity: .62; }
+body.phone.paged[data-page="shop"] #btn-shop, body.phone.paged[data-page="food"] #btn-food, body.phone.paged[data-page="jobs"] #btn-jobs,
+body.phone.paged[data-page="agency"] #btn-agency, body.phone.paged[data-page="office"] #btn-office { opacity: 1; transform: translateY(-5px); box-shadow: 0 0 0 3px #ffd23f, 0 7px 0 #0f0d13; }
+body.phone.paged #toasts { top: auto; bottom: calc(var(--pbot, 96px) + 6px); }
+body.phone.paged .o3.wr2 .o3-stage, body.phone.paged .o3.wr2 .o3-stage.final { height: 240px; }
+
+/* ---------------------------------------------------------------- how to play, placing things: finger words */
+body.phone .how2 { gap: 14px; }
+body.phone .h2-keys { gap: 8px 12px; font-size: 12px; }
+body.phone .h2-alive { padding: 10px 14px; gap: 12px; }
+body.phone #place-hint kbd { display: none; }
+body.phone .ms-txt b i { white-space: nowrap; font-size: 10px; }
+body.phone .ms-txt small { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- mini-games: the intro card and the game frame */
+body.phone #modal .card:has(> .intro), body.phone #modal .card:has(> .mg-head) { padding: 14px; border-width: 3px; border-radius: 18px; }
+body.phone .steps li { font-size: 15px; gap: 9px; margin-bottom: 8px; line-height: 1.3; }
+body.phone .steps li::before { width: 24px; height: 24px; border-width: 2px; font-size: 13px; }
+body.phone #modal .card > .mg-head { margin: -14px -14px 12px; padding: 10px 12px; gap: 10px; border-bottom-width: 3px; }
+body.phone .mg-head canvas { width: 44px; height: 44px; }
+body.phone .mg-head h3 { font-size: 17px; }
+body.phone .mg-head .ins { font-size: 13px; line-height: 1.25; }
+body.phone .hint-btn { font-size: 13px; padding: 5px 9px; white-space: nowrap; flex: none; }
+body.phone .hint-box { font-size: 13px; padding: 7px 10px; }
+body.phone .mg-body { font-size: 15px; }
+body.phone .cardpool { gap: 6px; margin-bottom: 10px; min-height: 36px; }
+body.phone .tcard { font-size: 13px; padding: 5px 8px; border-width: 2px; }
+body.phone .plan { gap: 8px; }
+body.phone .col { min-height: 78px; padding: 6px 8px; border-width: 2px; }
+body.phone .col h4 { font-size: 15px; }
+body.phone .col .tcard { display: inline-block; margin: 4px 4px 0 0; }
+body.phone .col:hover { background: var(--paper-2); }
+
+/* ---------------------------------------------------------------- choose a perk: three rows, not three tall cards */
+body.phone .perkpick h3 { font-size: 21px; }
+body.phone .perks { grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 12px; }
+body.phone .perk { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "ic name go" "ic desc go"; align-items: center; column-gap: 10px; row-gap: 1px; text-align: left; padding: 10px 12px; border-radius: 14px; box-shadow: 0 4px 0 var(--line); }
+body.phone .perk .pk-ic { grid-area: ic; font-size: 34px; line-height: 1; justify-self: center; }
+body.phone .perk b { grid-area: name; font-size: 16px; align-self: end; }
+body.phone .perk small { grid-area: desc; font-size: 13px; align-self: start; }
+body.phone .perk em { grid-area: go; font-size: 13px; padding: 6px 12px; margin: 0; }
+body.phone .perk:hover { transform: none; }
+body.phone .de-box { width: calc(100% - 32px); }
+body.phone #place-hint { top: auto; bottom: calc(var(--pbot, 96px) + 8px); width: calc(100% - 32px); max-width: 408px; flex-wrap: wrap; justify-content: center; gap: 6px 8px; padding: 8px 10px; font-size: 13px; border-width: 3px; border-radius: 14px; }
+body.phone #place-hint .em-txt { flex: 1 1 100%; text-align: center; order: -1; }
+body.phone #place-hint .em-pill { font-size: 10px; }
+body.phone #place-hint .em-btn { font-size: 13px; padding: 7px 12px; }
+body.phone .peek-bar { bottom: calc(var(--pbot, 96px) + 10px); max-width: calc(100% - 32px); gap: 10px; font-size: 13px; white-space: nowrap; }
+body.phone .peek-bar i { width: 56px; flex: none; }
+body.phone .peek-bar button { padding: 6px 12px; }
+body.phone .peek-bar { bottom: calc(var(--pbot, 96px) + var(--ptask, 0px) + 10px); }
+body.phone:has(.peek-bar) #prompt { visibility: hidden; }
+
+/* ---------------------------------------------------------------- lists scroll inside themselves, never the page */
+body.phone .win-body, body.phone .wr-grid, body.phone .rm-scroll, body.phone #modal .card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* ---------------------------------------------------------------- the game is upright: a phone on its side gets a note */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.phone::after { content: "Turn your phone upright"; position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; text-align: center;
+    background: #1d1a22; color: #ffd23f; font-family: "Press Start 2P", monospace; font-size: 14px; line-height: 1.8; }
+}
+
+/* ---------------------------------------------------------------- v155 */
+/* a teammate task: who and what on top, the steps across the whole card, two buttons that line up with it */
+body.phone .intro { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: center; }
+body.phone .intro-who, body.phone .intro .intro-txt { display: contents; }
+body.phone .intro-who .pic { grid-column: 1; grid-row: 1 / 3; }
+body.phone .intro-who canvas { display: block; width: 56px; height: 56px; border-radius: 12px; box-shadow: 0 3px 0 var(--line); }
+body.phone .intro .intro-who b { grid-column: 2; grid-row: 1; align-self: end; justify-self: start; background: none; border: 0; padding: 0; color: rgba(255,255,255,.92); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+body.phone .intro-txt h3 { grid-column: 2; grid-row: 2; align-self: start; margin: 0; font-size: 20px; line-height: 1.15; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.28); }
+body.phone .intro .steps { grid-column: 1 / -1; grid-row: 3; margin-top: 12px; background: #fff; color: var(--ink); border: 3px solid var(--line); border-radius: 14px; padding: 12px 12px 4px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+body.phone #modal .card:has(> .intro) .actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; margin-top: 14px; }
+body.phone #modal .card:has(> .intro) .actions .btn { width: 100%; min-width: 0; margin: 0; font-size: 16px; padding: 12px 10px; }
+
+/* picking a perk: a row reads from the left */
+body.phone .perk b, body.phone .perk small { justify-self: start; text-align: left; }
+body.phone .perk small { display: block; min-height: 0; }
+
+/* service cards (clients, Mona, chill spots...): the picture top left, everything else in one column that starts at the same edge */
+body.phone .wnd .mg2 { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: start; }
+body.phone .wnd .mg2 .sv-art { grid-column: 1; grid-row: 1 / 3; }
+body.phone .wnd .mg2-txt { grid-column: 2; }
+body.phone .wnd .mg2-act { grid-column: 2; width: auto; min-width: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+body.phone .wnd .mg2-act .pips { justify-content: flex-start; }
+body.phone .wnd .mg2-act .sbuy { width: auto; min-width: 116px; }
+body.phone .wnd .mg2-note { font-size: 11.5px; }
+body.phone .wnd .mg2.clients .sv-art span { font-size: 28px; }
+
+/* closing-time and out-of-time banners: as wide as the screen allows, so they sit in the middle */
+body.phone .bw2, body.phone .oot2 { width: 100%; box-sizing: border-box; }
+
+/* ---------------------------------------------------------------- v157 */
+/* talking: the bubble stands next to them and its tail points at them (their face is right there, so no picture) */
+#btn-next { display: none; }
+body.phone #btn-next { display: flex; align-items: center; gap: 8px; position: absolute; right: 16px; bottom: calc(var(--pbot, 90px) + 12px); width: auto; max-width: min(250px, calc(100% - 32px)); height: 48px; box-sizing: border-box;
+  padding: 0 12px 0 5px; border-radius: 999px; background: #ffd23f; color: #2b2230; border: 3px solid #2b2230; box-shadow: 0 4px 0 #2b2230; font-family: inherit; text-align: left; pointer-events: auto; cursor: pointer; transition: bottom .15s; }
+body.phone #btn-next[hidden] { display: none; }
+body.phone #btn-next.pay { background: #5fd08a; }
+body.phone #btn-next img { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fff8ef; border: 2px solid #2b2230; box-sizing: border-box; image-rendering: pixelated; }
+body.phone #btn-next span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+body.phone #btn-next small { font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: .08em; opacity: .62; }
+body.phone #btn-next b { font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.phone #btn-next i { flex: none; font-style: normal; font-size: 22px; font-weight: 800; line-height: 1; margin-top: -3px; }
+body.phone #btn-next:active { transform: translateY(3px); box-shadow: 0 1px 0 #2b2230; }
+body.phone #hud:has(#prompt:not([hidden])) #btn-next { bottom: calc(var(--pbot, 90px) + 12px + 54px); }     /* something to do right here: the pill moves up, out of its way */
+body.phone.paged #btn-next, body.phone.touring #btn-next { visibility: hidden; }
+body.phone #prompt { font-size: 14px; }
+
+/* v160: the Money Printer on a phone */
+body.phone .mp-hero { gap: 9px; padding: 12px 14px 14px; border-radius: 14px; margin-bottom: 10px; }
+body.phone .mp-machine { width: 88px; height: 114px; }
+body.phone .mp-machine > .dk-ic { width: 88px; }
+body.phone .mp-bills i { top: 52px; }
+body.phone .mp-amt { font-size: 26px; }
+body.phone .mp-hero .sf-get { height: auto; font-size: 15px; padding: 11px 8px; }
+body.phone .sf-body .sf-how { margin-top: 10px; }

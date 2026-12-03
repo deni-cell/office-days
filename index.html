@@ -2,20 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1d1a22">
+<meta name="apple-mobile-web-app-title" content="Office Days">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Office Days</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Creepster&family=Fredoka:wght@600&family=Playfair+Display:wght@700&family=Anton&family=Quicksand:wght@600&family=Space+Mono:wght@700&family=Caveat:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=134">
-<link rel="stylesheet" href="mg2.css?v=134">
+<link rel="stylesheet" href="style.css?v=163">
+<link rel="stylesheet" href="mg2.css?v=163">
+<link rel="stylesheet" href="phone.css?v=163">
 </head>
 <body>
 <canvas id="world"></canvas>
 
 <!-- HUD -->
 <div id="hud" hidden>
-  <div class="clock">☀️ <span id="hud-day">Day 1</span> · <span id="hud-time">9:00</span><small class="hud-end">/18:00</small> · <span id="hud-goal">0/5 clients</span><span id="hud-golden" class="hpill gold" hidden></span></div>
+  <div class="clock"><span class="ck-a">☀️ <span id="hud-day">Day 1</span> · <span id="hud-time">9:00</span><small class="hud-end">/18:00</small></span><span class="ck-sep"> · </span><span class="ck-b"><span id="hud-goal">0/5 clients</span><span id="hud-golden" class="hpill gold" hidden></span></span></div>
   <div class="stats">
     <button id="hud-me" class="me" title="Agency Road">
       <span class="me-ring" id="hud-ring"><img id="hud-face" alt=""><b id="hud-lv">1</b></span>
@@ -39,18 +48,19 @@
 <div id="screen" hidden></div>
 <div id="modal" hidden><div class="card" id="modal-card"></div></div>
 
-<script src="js/data.js?v=134"></script>
-<script src="js/ui.js?v=134"></script>
-<script src="js/minigames.js?v=134"></script>
-<script src="js/shop.js?v=134"></script>
-<script src="js/wardrobe.js?v=134"></script>
-<script src="js/office.js?v=134"></script>
-<script src="js/progress.js?v=134"></script>
-<script src="js/agency.js?v=134"></script>
-<script src="js/luxe.js?v=134"></script>
-<script src="js/styles.js?v=134"></script>
-<script src="js/jobs.js?v=134"></script>
-<script src="js/safe.js?v=134"></script>
-<script src="js/main.js?v=134"></script>
+<script src="js/data.js?v=163"></script>
+<script src="js/ui.js?v=163"></script>
+<script src="js/minigames.js?v=163"></script>
+<script src="js/shop.js?v=163"></script>
+<script src="js/wardrobe.js?v=163"></script>
+<script src="js/office.js?v=163"></script>
+<script src="js/progress.js?v=163"></script>
+<script src="js/agency.js?v=163"></script>
+<script src="js/luxe.js?v=163"></script>
+<script src="js/styles.js?v=163"></script>
+<script src="js/jobs.js?v=163"></script>
+<script src="js/safe.js?v=163"></script>
+<script src="js/main.js?v=163"></script>
+<script src="js/phone.js?v=163"></script>
 </body>
 </html>

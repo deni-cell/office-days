@@ -8,8 +8,9 @@ const WR_SLOTS = [["top", "👕", "Shirt"], ["pants", "👖", "Pants"], ["shoes"
 const WR_ORDER = ["pants", "shoes", "top", "glasses", "hat"];      // drawn bottom to top
 // the fancy pieces give a bonus while YOU wear them (counted in Boost, luxe.js)
 const WR_PERK = {
-  "glasses:monocle": ["calm", 0.05], "shoes:goldsh": ["xp", 0.05], "top:gold": ["pay", 0.04], "pants:goldp": ["pay", 0.04],
-  "glasses:diamond": ["xp", 0.1], "hat:crown": ["vip", 0.3], "top:ice": ["pay", 0.1],
+  "top:leather": ["pay", 0.03], "glasses:elegant": ["pay", 0.03], "top:tux": ["pay", 0.05], "hat:tophat": ["pay", 0.05],
+  "glasses:monocle": ["pay", 0.06], "shoes:goldsh": ["safe", 0.15], "top:gold": ["pay", 0.12], "pants:goldp": ["pay", 0.12],
+  "glasses:diamond": ["safe", 0.25], "hat:crown": ["vip", 0.5], "top:ice": ["pay", 0.3],
 };
 
 const Wardrobe = {
@@ -184,7 +185,7 @@ const Wardrobe = {
     const sv = G.save, it = Wardrobe.item(slot, id); if (!it || Wardrobe.owned(slot, id) || sv.day < it.day) return;
     const c = Prog.cost(it.price); if (sv.money < c) return;
     sv.money -= c; sv.wardrobe[`${slot}:${id}`] = true; sfx("coin"); Prog.ev("buy"); updateHUD();
-    toast(`👕 <b>${it.name}</b> is yours. Anyone on the team can wear it now.`);
+    note(`👕 <b>${it.name}</b> is yours. Anyone on the team can wear it now.`);
     const wl = document.querySelector(".win-wallet b"); if (wl) wl.textContent = money(sv.money);
     Wardrobe.wear(who, slot, id, body);
   },

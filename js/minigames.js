@@ -816,7 +816,7 @@ for (const [g, vs] of Object.entries(NEW_MG)) { const base = MG[g]; MG[g] = (ctx
 MG.pong = function (who) {
   return new Promise((resolve) => {
     const card = showModal(`<div class="mg-head"><div class="pp"></div><div><h3>🏓 Ping pong vs ${who}</h3>
-      <div class="ins">Press <b>SPACE</b> (or click) when the ball reaches your paddle. First to 3!</div></div></div>
+      <div class="ins">${onPhone() ? "<b>Tap</b> when the ball reaches your paddle. First to 3!" : "Press <b>SPACE</b> (or click) when the ball reaches your paddle. First to 3!"}</div></div></div>
       <div class="beat pong"><canvas width="760" height="300"></canvas></div><p class="pscore" style="text-align:center;font-size:22px;font-weight:700">You 0 – 0 ${who}</p>`);
     card.querySelector(".pp").appendChild(portraitCanvas(G.img[who], 56));
     const cv = card.querySelector(".beat canvas"), x = cv.getContext("2d"), me = G.save.char;

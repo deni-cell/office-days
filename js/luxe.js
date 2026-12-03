@@ -14,6 +14,7 @@ const BOOST = {
   xp:    { icon: "⭐", word: "XP" },
   cash:  { icon: "💵", word: "a minute" },             // real minutes, and more every day you've played (cashDay)
   vip:   { icon: "👑", word: "more VIPs" },
+  safe:  { icon: "💸", word: "Money Printer speed" },      // the Money Printer (Perks → Money) runs that much faster
   walk:  { icon: "👟", word: "walk speed" },
   tire:  { icon: "⚡", word: "Tire", slow: true },          // these three: the bar drains that much slower
   thirst: { icon: "💧", word: "Thirst", slow: true },
@@ -538,14 +539,14 @@ const Luxe = {
     const sv = G.save, L = Luxe.def(id);
     if (Luxe.lv(id) || sv.money < L.price || (id !== "massage" && Boost.useless(L.k))) return;
     sv.money -= L.price; sv.luxe[id] = 1; sv.decorBag[id] = 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    toast(`💎 <b>${L.name}</b> is yours! Place it to get ${boostText(L.k, L.v)}.`);
+    note(`💎 <b>${L.name}</b> is yours! Place it to get ${boostText(L.k, L.v)}.`);
     Shop.close(); Shop.startPlacing(id);
   },
   upgrade(id) {
     const sv = G.save, L = Luxe.def(id), n = Luxe.lv(id), c = Luxe.upCost(id);
     if (!n || n >= LUXE_MAX || sv.money < c) return;
     sv.money -= c; sv.luxe[id] = n + 1; sfx("done"); saveProgress(); updateHUD();
-    toast(`⬆️ <b>${L.name}</b> is level ${n + 1}: ${boostText(L.k, L.v * (n + 1))}`);
+    note(`⬆️ <b>${L.name}</b> is level ${n + 1}: ${boostText(L.k, L.v * (n + 1))}`);
     Shop.refresh();
   },
 
@@ -564,7 +565,7 @@ const Luxe = {
     const sv = G.save, L = Luxe.setup(n), nx = SETUPS[L + 1];
     if (!nx || sv.money < nx.cost) return;
     sv.money -= nx.cost; sv.setup[n] = L + 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    toast(`${nx.icon} <b>${n}</b> got a ${nx.name}! Their tasks pay +${Math.round(nx.pay * 100)}%.`);
+    note(`${nx.icon} <b>${n}</b> got a ${nx.name}! Their tasks pay +${Math.round(nx.pay * 100)}%.`);
     Agency.open();
   },
   turboCard(n) {                       // the bottom of a maxed teammate's card in Agency → Team
@@ -576,7 +577,7 @@ const Luxe = {
     const sv = G.save, k = Luxe.turbo(n), c = TURBO_COST[k];
     if (c == null || sv.money < c || Agency.lv(n) < 5) return;
     sv.money -= c; sv.turbo[n] = k + 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    toast(`⚡ <b>${n}</b> is speed ${k + 1}: a task in ${Luxe.autoTime(n).toFixed(1)}s.`);
+    note(`⚡ <b>${n}</b> is speed ${k + 1}: a task in ${Luxe.autoTime(n).toFixed(1)}s.`);
     Agency.open();
   },
 };
