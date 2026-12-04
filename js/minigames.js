@@ -10,10 +10,15 @@ function mgHard() { const d = (G.save && G.save.day) || 1; return d >= 16 ? 3 : 
 function mgFrame(game, ctx, { ins, seconds }) {
   const card = showModal(`<div class="mg-head"><div class="pp"></div><div><h3>${titleOf(game, ctx)}</h3>
       <div class="ins">${ins}</div></div><button class="hint-btn" title="Show a hint">💡 Hint</button></div>
-    ${seconds ? `<div class="timer"><i></i></div>` : ""}<div class="hint-box" hidden></div><div class="mg-body"></div>`);
+    ${seconds ? `<div class="timer"><i></i></div>` : ""}<div class="hint-box" hidden></div><div class="mg-body"></div>${onPhone() ? `<div class="mg-foot"><button class="mg-back">${Shop.icon("back")}<span>Back</span></button><button class="mg-skip">${Shop.icon("play")}<span>Watch ad to skip</span></button><p class="mg-soon" hidden>Coming soon with the App Store version</p></div>` : ""}`);
   card.querySelector(".pp").appendChild(portraitCanvas(G.img[ctx.who], 56));
   const body = card.querySelector(".mg-body"), hintBox = card.querySelector(".hint-box");
   let raf = 0, stopped = false, onHint = null;
+  const back = card.querySelector(".mg-back");
+  if (back) {                                 // a phone: leave the game (the step stays to do, like "Later"), or skip it with an ad
+    back.onclick = () => { stopped = true; cancelAnimationFrame(raf); sfx("pop"); closeModal(); if (ctx.quit) ctx.quit(); };
+    card.querySelector(".mg-skip").onclick = () => { sfx("pop"); card.querySelector(".mg-soon").hidden = false; };
+  }
   card.querySelector(".hint-btn").onclick = () => {
     sfx("pop");
     const msg = onHint ? onHint() : null;
@@ -24,7 +29,7 @@ function mgFrame(game, ctx, { ins, seconds }) {
     hint(fn) { onHint = fn; },
     start(onTimeout) {
       if (!seconds) return;
-      const total = seconds * ctx.timeMult * 1000, t0 = performance.now(), bar = card.querySelector(".timer i");
+      const total = seconds * ctx.timeMult * (onPhone() ? 1.3 : 1) * 1000, t0 = performance.now(), bar = card.querySelector(".timer i");
       const tick = (now) => {
         if (stopped) return;
         const left = Math.max(0, 1 - (now - t0) / total);
@@ -44,7 +49,7 @@ const VARIANT_TITLE = {
   "chat:memory": "🧠 Remember the Brief", "brand:puzzle": "🧩 Logo Puzzle", "video:order": "🎞️ Scene Order", "plan:fit": "📅 Sprint Fit",
   "spot:pixel": "🔬 Pixel Check", "code:pairs": "🃏 Match the Pairs", "post:hashtags": "🫧 Hashtag Pop",
 };
-const titleOf = (game, ctx) => VARIANT_TITLE[`${game}:${ctx.variant}`] || `${GAMES[game].icon} ${GAMES[game].title}`;
+const titleOf = (game, ctx) => { const t = VARIANT_TITLE[`${game}:${ctx.variant}`] || `${GAMES[game].icon} ${GAMES[game].title}`; return onPhone() ? t.replace(/^\S+\s/, "") : t; };
 const glow = (el) => { if (!el) return; el.classList.remove("glow"); void el.offsetWidth; el.classList.add("glow"); };
 
 function mgResult(score, ctx) {
@@ -124,7 +129,7 @@ function mgIntro(game, ctx) {
     const card = showModal(`<div class="intro"><div class="intro-who"><div class="pic"></div><b>${solo ? "Your desk" : ctx.who}</b></div>
       <div class="intro-txt"><h3>${titleOf(game, ctx)}</h3>
         <ol class="steps">${HOWTO[game][ctx.variant].map((l) => `<li><span>${l}</span></li>`).join("")}</ol></div></div>
-      <div class="actions"><button class="btn secondary" data-v="0">Later</button><button class="btn green" data-v="1">Start ▶</button></div>`);
+      <div class="actions"><button class="btn secondary" data-v="0">Later</button><button class="btn green" data-v="1">Start ▶︎</button></div>`);
     card.querySelector(".pic").appendChild(portraitCanvas(G.img[ctx.who], 96));
     let active = true;
     const go = (v) => { if (!active) return; active = false; removeEventListener("keydown", onKey); sfx(v ? "ok" : "pop"); if (!v) closeModal(); resolve(v); };
@@ -137,7 +142,9 @@ function mgIntro(game, ctx) {
 MG.play = async function (game, ctx) {
   ctx.variant = pickVariant(game);
   if (!(await mgIntro(game, ctx))) return null;
-  return clamp(await MG[game](ctx), 0, 1);          // the result screen (with what you earned) comes from main.js
+  const left = new Promise((r) => { ctx.quit = () => r(null); });       // the Back button of a game (phone) ends it like "Later"
+  const sc = await Promise.race([MG[game](ctx), left]);
+  return sc === null ? null : clamp(sc, 0, 1);          // the result screen (with what you earned) comes from main.js
 };
 
 // ================================================================== 1. Client Chat (Lav, Gimi, Edin)
@@ -270,7 +277,8 @@ MG.video = function (ctx) {
     for (let i = 0; i < 7 + 2 * H; i++) { marks.push({ t: tt, hit: false, miss: false }); tt += beat * (tricky && i % 3 === 1 ? 1.4 : H >= 2 && i % 4 === 3 ? 0.6 : 1); }
     const endT = tt + 0.6;
     let win = 0.2 * (1 - 0.1 * H) * (ctx.own ? 1.25 : 1), assist = false;
-    ui.body.innerHTML = `<div class="beat"><canvas width="760" height="150"></canvas></div>
+    const PX = onPhone(), CW = PX ? 380 : 760, CH = PX ? 230 : 150, K = CH / 150;
+    ui.body.innerHTML = `<div class="beat"><canvas width="${CW}" height="${CH}"></canvas></div>
       <div class="actions" style="justify-content:space-between"><span style="color:var(--muted)">Cuts: <b class="hits">0</b>/${marks.length}</span><button class="btn">✂️ Cut</button></div>`;
     const cvs = ui.body.querySelector("canvas"), x = cvs.getContext("2d");
     let extra = 0, hits = 0, t0 = performance.now(), over = false, lastTick = -1;
@@ -289,12 +297,13 @@ MG.video = function (ctx) {
     const cols = ["#f08fb0", "#7aa7e8", "#7cc6a6", "#f2d06b", "#c79be8"];
     const draw = () => {
       if (over) return;
-      const now = (performance.now() - t0) / 1000, px = 160, pps = 200 + 30 * H;
-      x.fillStyle = "#2d2638"; x.fillRect(0, 0, 760, 150);
+      if (!cvs.isConnected) { over = true; removeEventListener("keydown", onKey); return; }      // the game was left
+      const now = (performance.now() - t0) / 1000, px = PX ? 90 : 160, pps = (200 + 30 * H) * (PX ? 0.62 : 1);
+      x.fillStyle = "#2d2638"; x.fillRect(0, 0, CW, CH);
       let prev = 0;
       marks.concat([{ t: endT }]).forEach((mk, i) => {
         const a = px + (prev - now) * pps, b2 = px + (mk.t - now) * pps;
-        x.fillStyle = cols[i % cols.length]; x.globalAlpha = 0.85; x.fillRect(a + 2, 52, b2 - a - 4, 46); x.globalAlpha = 1; prev = mk.t;
+        x.fillStyle = cols[i % cols.length]; x.globalAlpha = 0.85; x.fillRect(a + 2, 52 * K, b2 - a - 4, 46 * K); x.globalAlpha = 1; prev = mk.t;
       });
       let inWin = false;
       marks.forEach((mk) => {
@@ -302,10 +311,10 @@ MG.video = function (ctx) {
         if (!mk.hit && !mk.miss && now - mk.t > win) mk.miss = true;
         if (!mk.hit && !mk.miss && Math.abs(mk.t - now) <= win) inWin = true;
         x.fillStyle = mk.hit ? "#7cff9a" : mk.miss ? "#ff7a7a" : "#fff8ef";
-        x.fillRect(mx - 3, 36, 6, 78);
-        x.beginPath(); x.moveTo(mx - 9, 30); x.lineTo(mx + 9, 30); x.lineTo(mx, 42); x.fill();
+        x.fillRect(mx - 3, 36 * K, 6, 78 * K);
+        x.beginPath(); x.moveTo(mx - 9, 36 * K - 6); x.lineTo(mx + 9, 36 * K - 6); x.lineTo(mx, 36 * K + 6); x.fill();
       });
-      x.fillStyle = assist && inWin ? "#ffffff" : "#ffcf4a"; x.fillRect(px - (assist && inWin ? 4 : 2), 14, assist && inWin ? 8 : 4, 122);
+      x.fillStyle = assist && inWin ? "#ffffff" : "#ffcf4a"; x.fillRect(px - (assist && inWin ? 4 : 2), 14 * K, assist && inWin ? 8 : 4, 122 * K);
       x.fillStyle = "#fff8ef"; x.font = "16px 'ClearDigits', 'Pixelify Sans'"; x.fillText(now < 1.6 ? "Get ready…" : "♪", 14, 24);
       const idx = marks.findIndex((mk) => mk.t > now) - 1;
       if (idx >= 0 && idx !== lastTick) { lastTick = idx; sfx("tick"); }
@@ -450,9 +459,10 @@ MG.code = function (ctx) {
     ui.body.innerHTML = `<div class="squash">${Array.from({ length: 9 }, (_, i) => `<div class="win" data-i="${i}"><span class="bar"></span><span class="ln"></span><span class="ln s"></span><span class="bug" hidden>🐛</span></div>`).join("")}</div>
       <p style="color:var(--muted)">Squashed: <b class="sq">0</b>/${10 + 2 * mgHard()}</p>`;
     const wins = [...ui.body.querySelectorAll(".win")], H = mgHard(), TOTAL = 10 + 2 * H;
-    let shown = 0, got = 0, over = false, stay = 1500 * (1 - 0.12 * H) * (ctx.own ? 1.2 : 1), timer = 0;
+    let shown = 0, got = 0, over = false, stay = 1500 * (1 - 0.12 * H) * (ctx.own ? 1.2 : 1) * (onPhone() ? 1.35 : 1), timer = 0;
     const pop = () => {
       if (over) return;
+      if (!ui.body.isConnected) { over = true; return; }      // the game was left
       if (shown >= TOTAL) { setTimeout(() => { over = true; resolve(got / TOTAL); }, stay); return; }
       const free = wins.filter((w) => w.querySelector(".bug").hidden);
       const w = pick(free), bug = w.querySelector(".bug"); bug.hidden = false; shown++;
@@ -478,7 +488,7 @@ const MOOD_CAPTION = {
   calm: "Slow down. Breathe. Enjoy.", techy: "The future is here — and it's smart.", natural: "Grown with care, straight from nature.",
 };
 const SLOTS = [{ k: "morning", label: "🌅 Morning", h: 8 }, { k: "afternoon", label: "☀️ Afternoon", h: 14 }, { k: "evening", label: "🌙 Evening", h: 20 }];
-const BIZ_EMOJI = {
+const BIZ_ALL = {
   "Bloom Bakery": ["🧁", "🥐", "🍰"], "Pixel Pets": ["🐶", "🐱", "🐹"], "Nordic Brew": ["☕", "🫘", "🥛"],
   "Kiwi Travel": ["✈️", "🏝️", "🧳"], "Atlas Gym": ["🏋️", "💪", "🥊"], "Moon Spa": ["🧖", "🕯️", "🛁"],
   "Byte Labs": ["💻", "🤖", "🖥️"], "Green Fork": ["🥗", "🥑", "🥕"], "Sunny Toys": ["🧸", "🪀", "🎲"],
@@ -487,11 +497,24 @@ const BIZ_EMOJI = {
   "Paper Plane": ["📚", "📖", "🔖"], "Lumen Lights": ["💡", "🪔", "🔦"], "Maple Kids": ["🧒", "🎈", "🖍️"],
   "Wave Surf": ["🏄", "🌊", "🩱"], "Fern Florist": ["💐", "🌷", "🌻"],
 };
+// a phone: [what kind of business it is, three of our own pictures]. Two of a kind are never each other's wrong answer.
+const BIZ_PX = {
+  "Bloom Bakery": ["food", "i_croissant", "i_donut", "i_cookie"], "Pixel Pets": ["pets", "i_nona", "paw", "i_treats"], "Nordic Brew": ["food", "s_coffee", "i_beans", "i_milk"],
+  "Kiwi Travel": ["trip", "plane", "suitcase", "pin"], "Atlas Gym": ["sport", "dumbbell", "i_protein", "shoe"], "Moon Spa": ["spa", "candle", "sleep", "drop"],
+  "Byte Labs": ["tech", "monitor", "robot", "saves"], "Green Fork": ["food", "carrot", "i_smoothie", "i_wraps"], "Sunny Toys": ["play", "teddy", "dice", "balloon"],
+  "Velvet Art": ["art", "palette", "picture", "edit"], "Orbit Games": ["play", "gamepad", "slot", "pong"], "Peak Climb": ["sport", "mountain", "backpack", "shoe"],
+  "Olive & Co.": ["food", "i_pasta", "i_pizza", "i_steak"], "Neon Noodles": ["food", "i_ramen", "i_sushi", "i_bubbletea"], "Cloud Nine": ["trip", "bed", "bell", "key"],
+  "Paper Plane": ["books", "i_course", "page", "gradcap"], "Lumen Lights": ["light", "bulb", "spark", "battery"], "Maple Kids": ["play", "teddy", "balloon", "i_gummies"],
+  "Wave Surf": ["sport", "wave", "sun", "i_coconut"], "Fern Florist": ["plants", "flower", "plant", "gift"],
+};
 MG.post = function (ctx) {
   return new Promise((resolve) => {
-    const biz = ctx.brief.business, mineSet = BIZ_EMOJI[biz] || ["⭐", "✨", "🌟"];
+    const PX = onPhone(), pic = (k) => Shop.ICONS[k] ? Shop.icon(k) : Shop.icon("star");
+    const BIZ_EMOJI = PX ? Object.fromEntries(Object.entries(BIZ_PX).map(([k, v]) => [k, v.slice(1).map(pic)])) : BIZ_ALL;
+    const biz = ctx.brief.business, mineSet = BIZ_EMOJI[biz] || (PX ? ["star", "spark", "gem"].map(pic) : ["⭐", "✨", "🌟"]);
     const FOOD = ["Bloom Bakery", "Nordic Brew", "Green Fork", "Olive & Co.", "Neon Noodles"];
-    const others = Object.keys(BIZ_EMOJI).filter((k) => k !== biz && !(FOOD.includes(biz) && FOOD.includes(k)));
+    const kin = (k) => PX ? !!BIZ_PX[biz] && BIZ_PX[k][0] === BIZ_PX[biz][0] : FOOD.includes(biz) && FOOD.includes(k);
+    const others = Object.keys(BIZ_EMOJI).filter((k) => k !== biz && !kin(k));
     const ui = mgFrame("post", ctx, { ins: `Pick the photo that fits <b>${biz}</b>.`, seconds: 45 });
     let round = 0, right = 0, over = false, opts = [];
     const finish = () => {
@@ -537,9 +560,9 @@ const WISHES = [["⏰", "fast"], ["💸", "cheap"], ["🌙", "dark mode"], ["�
 
 // ---------------------------------------------------------------- 🧠 Remember the Brief (chat): wishes flash, then pick them
 NEW_MG.chat.memory = (ctx) => new Promise((resolve) => {
-  const H = mgHard(), b = ctx.brief, n = [3, 3, 4, 5][H], look = [5, 4.5, 4, 3.5][H];
+  const PX = onPhone(), H = mgHard(), b = ctx.brief, n = PX ? [3, 3, 4, 4][H] : [3, 3, 4, 5][H], look = [5, 4.5, 4, 3.5][H] + (PX ? 1.5 : 0);
   const want = [[MOOD_EMOJI[b.mood], MOODS[b.mood].words[0]], [AUD_EMOJI[b.audience] || "👥", AUDIENCES[b.audience].word], [ITEM_EMOJI[b.item] || "✨", b.item]];
-  const extras = shuffle(WISHES); while (want.length < n) want.push(extras.pop());
+  const extras = shuffle(PX ? WISHES.filter((w) => Phone.EMO[w[0]]) : WISHES); while (want.length < n) want.push(extras.pop());
   const fakes = [
     ...shuffle(Object.keys(MOODS).filter((m) => m !== b.mood)).slice(0, 2).map((m) => [MOOD_EMOJI[m], MOODS[m].words[0]]),
     ...shuffle(Object.keys(AUDIENCES).filter((a) => a !== b.audience)).slice(0, 2).map((a) => [AUD_EMOJI[a] || "👥", AUDIENCES[a].word]),
@@ -556,7 +579,7 @@ NEW_MG.chat.memory = (ctx) => new Promise((resolve) => {
     if (!ui.body.isConnected) return;
     phase = 1;
     ui.body.innerHTML = `<p class="m2-q">What did they ask for? Pick <b>${n}</b>.</p>
-      <div class="m2-opts" style="grid-template-columns:repeat(${Math.ceil(opts.length / 2)},1fr)">${opts.map((o, i) => `<button class="m2-opt" data-i="${i}"><span>${o.w[0]}</span>${o.w[1]}</button>`).join("")}</div>
+      <div class="m2-opts" style="grid-template-columns:repeat(${PX ? 2 : Math.ceil(opts.length / 2)},1fr)">${opts.map((o, i) => `<button class="m2-opt" data-i="${i}"><span>${o.w[0]}</span>${o.w[1]}</button>`).join("")}</div>
       <p class="m2-count">Picked <b>0</b>/${n}</p>`;
     const els = [...ui.body.querySelectorAll(".m2-opt")];
     els.forEach((el) => el.onclick = () => {
@@ -598,7 +621,7 @@ function logoCanvas(biz, mood, S) {
   return c;
 }
 NEW_MG.brand.puzzle = (ctx) => new Promise((resolve) => {
-  const H = mgHard(), N = H >= 2 ? 4 : 3, S = 312, T = S / N, url = logoCanvas(ctx.brief.business, ctx.brief.mood, S).toDataURL();
+  const H = mgHard(), N = H >= 2 ? 4 : 3, S = onPhone() ? Math.floor(Math.min(312, innerWidth - 56, Phone.H - 400) / N) * N : 312, T = S / N, url = logoCanvas(ctx.brief.business, ctx.brief.mood, S).toDataURL();
   const rot = Array.from({ length: N * N }, () => 1 + Math.floor(Math.random() * 3)), deg = rot.map((r) => r * 90);
   const ui = mgFrame("brand", ctx, { ins: "Turn every tile upright.", seconds: N === 4 ? 70 : 50 });
   ui.body.innerHTML = `<div class="m2-pz"><figure class="m2-goal"><img src="${url}" alt=""><figcaption>Goal</figcaption></figure>
@@ -624,7 +647,92 @@ const STORIES = [
   ["⚽", "🥅", "🎉", "🏆"], ["🧊", "💧", "♨️", "☁️"], ["🌑", "🌒", "🌓", "🌔", "🌕"], ["🛒", "🥕", "🔪", "🍲", "😋"],
   ["😴", "⏰", "🚿", "👕", "☕", "💼"], ["📝", "🎬", "✂️", "📺", "❤️"], ["🌰", "🌱", "🌿", "🌳", "🌸", "🍎"], ["🧳", "🚕", "🛫", "🛬", "🏖️"],
 ];
-NEW_MG.video.order = (ctx) => new Promise((resolve) => {
+// A phone: each story is drawn frame by frame on a 16 x 16 grid (R paints a rectangle). k = which frame, n = how many.
+const PX_STORY = {
+  plant(R, k, n) {
+    R(0, 0, 16, 16, "#dff3ff"); R(0, 13, 16, 3, "#c8b08a"); R(5, 10, 6, 4, "#c0673a"); R(4, 9, 8, 1, "#8f4526");
+    const h = Math.round(k / (n - 1) * 7);
+    if (!k) return R(7, 8, 2, 1, "#6b4a2a");
+    R(7, 9 - h, 2, h, "#3fa34d");
+    if (h >= 3) R(5, 6, 2, 1, "#5cc861");
+    if (h >= 4) R(9, 5, 2, 1, "#5cc861");
+    if (k === n - 1) { R(6, 0, 4, 3, "#ff7fb0"); R(7, 1, 2, 1, "#ffd23f"); }
+  },
+  tower(R, k, n) {
+    R(0, 0, 16, 16, "#e8f1ff"); R(0, 14, 16, 2, "#8d8496");
+    const cols = ["#ef6a5a", "#ffb03a", "#5cc861", "#4d8df0", "#9b6bdf"], bh = n > 4 ? 2 : 3;
+    for (let i = 0; i <= k; i++) { R(4, 14 - (i + 1) * bh, 8, bh, cols[i % 5]); R(4, 14 - i * bh - 1, 8, 1, "rgba(0,0,0,.22)"); }
+  },
+  battery(R, k, n) {
+    R(0, 0, 16, 16, "#fff6e0"); R(2, 4, 11, 8, "#2b2230"); R(13, 6, 2, 4, "#2b2230"); R(3, 5, 9, 6, "#fff");
+    const f = k / (n - 1); R(3, 5, Math.max(1, Math.round(9 * f)), 6, f < 0.4 ? "#ef4a3f" : f < 1 ? "#ffb03a" : "#5cc861");
+  },
+  sky(R, k, n) {
+    const night = k === n - 1, f = k / Math.max(1, n - 2);
+    R(0, 0, 16, 16, night ? "#141d46" : f < 0.2 ? "#ffc27a" : f > 0.8 ? "#f6a3a0" : "#8ecbff");
+    if (night) { R(10, 3, 4, 4, "#fff3c8"); R(12, 3, 2, 2, "#141d46"); R(3, 2, 1, 1, "#fff"); R(6, 6, 1, 1, "#fff"); R(2, 8, 1, 1, "#fff"); }
+    else R(Math.round(1 + f * 11), Math.round(8 - Math.sin(f * Math.PI) * 7), 3, 3, "#ffd23f");
+    R(0, 12, 16, 4, night ? "#0d1230" : "#5fae5f"); R(3, 11, 4, 1, night ? "#0d1230" : "#5fae5f");
+  },
+  pizza(R, k, n) {
+    R(0, 0, 16, 16, "#e8f6ee"); R(2, 1, 12, 14, "#fff"); R(1, 2, 14, 12, "#fff");
+    const left = Math.round(4 * (1 - k / (n - 1)));
+    [[3, 3], [8, 3], [8, 8], [3, 8]].slice(0, left).forEach(([X, Y]) => { R(X, Y, 5, 5, "#e9b24a"); R(X + 1, Y + 1, 3, 3, "#ffd76a"); R(X + 2, Y + 2, 1, 1, "#d8432f"); });
+    if (!left) { R(5, 6, 1, 1, "#e9b24a"); R(9, 9, 1, 1, "#e9b24a"); R(7, 11, 1, 1, "#e9b24a"); }
+  },
+  rocket(R, k, n) {
+    const f = k / (n - 1), top = Math.round(9 - f * 8);
+    R(0, 0, 16, 16, f > 0.7 ? "#1a2556" : f > 0.3 ? "#5b8fe0" : "#9fd0ff");
+    if (f > 0.7) { R(2, 3, 1, 1, "#fff"); R(13, 6, 1, 1, "#fff"); R(3, 11, 1, 1, "#fff"); R(12, 13, 1, 1, "#fff"); }
+    if (f <= 0.3) R(0, 14, 16, 2, "#6aa84f");
+    R(7, top, 2, 1, "#ef4a3f"); R(6, top + 1, 4, 4, "#fff"); R(7, top + 2, 2, 1, "#4d8df0"); R(5, top + 4, 1, 2, "#ef4a3f"); R(10, top + 4, 1, 2, "#ef4a3f");
+    if (k) { R(7, top + 5, 2, 2, "#ffb03a"); R(7, top + 7, 2, 1, "#ffd23f"); }
+  },
+  cup(R, k, n) {
+    R(0, 0, 16, 16, "#fff1dc"); R(3, 4, 9, 9, "#2b2230"); R(4, 5, 7, 7, "#fff"); R(12, 6, 2, 1, "#2b2230"); R(13, 7, 1, 3, "#2b2230"); R(12, 10, 2, 1, "#2b2230");
+    const h = Math.round(7 * k / (n - 1)); R(4, 12 - h, 7, h, "#8a5a34");
+    if (k === n - 1) { R(6, 1, 1, 2, "#cfc6bb"); R(9, 0, 1, 3, "#cfc6bb"); }
+  },
+};
+function storyPic(kind, k, n) {
+  const c = document.createElement("canvas"); c.width = c.height = 16;
+  const x = c.getContext("2d"); PX_STORY[kind]((X, Y, W, H, col) => { x.fillStyle = col; x.fillRect(X, Y, W, H); }, k, n);
+  return c.toDataURL();
+}
+function orderPx(ctx) {
+  return new Promise((resolve) => {
+    const H = mgHard(), n = H >= 2 ? 5 : 4, rounds = 2, kinds = shuffle(Object.keys(PX_STORY)).slice(0, rounds);
+    const ui = mgFrame("video", ctx, { ins: "Tap the pictures in order.", seconds: 30 * rounds });
+    let r = 0, next = 1, miss = 0, over = false; const scores = [];
+    const finish = () => {
+      if (over) return; over = true; ui.stop();
+      while (scores.length < rounds) scores.push(scores.length === r ? (next - 1) / (n - 1) * 0.6 : 0);
+      setTimeout(() => resolve(scores.reduce((a, c) => a + c, 0) / rounds), 600);
+    };
+    const show = () => {
+      const pics = Array.from({ length: n }, (_, k) => storyPic(kinds[r], k, n)), order = shuffle(Array.from({ length: n - 1 }, (_, i) => i + 1));
+      next = 1; miss = 0;
+      ui.body.innerHTML = `<p class="m2-q">Clip ${r + 1} of ${rounds}</p>
+        <div class="m2-reel px n${n}">${pics.map((p, i) => `<div class="m2-slot ${i ? "" : "on"}" data-s="${i}">${i ? `<small>${i + 1}</small>` : `<img src="${p}" alt="">`}</div>`).join("")}</div>
+        <p class="m2-q">What comes next?</p>
+        <div class="m2-frames px">${order.map((k) => `<button class="m2-frame" data-k="${k}"><img src="${pics[k]}" alt=""></button>`).join("")}</div>`;
+      const slots = [...ui.body.querySelectorAll(".m2-slot")];
+      ui.body.querySelectorAll(".m2-frame").forEach((el) => el.onclick = () => {
+        if (over || el.classList.contains("used")) return;
+        if (+el.dataset.k !== next) { miss++; sfx("bad"); el.classList.remove("no"); void el.offsetWidth; el.classList.add("no"); return; }
+        slots[next].innerHTML = `<img src="${pics[next]}" alt="">`; slots[next].classList.add("on"); el.classList.add("used"); next++; sfx("ok");
+        if (next === n) {
+          scores.push(Math.max(0.5, 1 - miss * 0.1)); r++;
+          ui.body.querySelector(".m2-reel").classList.add("done");
+          if (r >= rounds) finish(); else setTimeout(() => { if (!over) show(); }, 800);
+        }
+      });
+    };
+    ui.hint(() => { glow(ui.body.querySelector(`.m2-frame[data-k="${next}"]`)); return "Look at the first picture, then find the one that comes right after it."; });
+    show(); ui.start(finish);
+  });
+}
+NEW_MG.video.order = (ctx) => onPhone() ? orderPx(ctx) : new Promise((resolve) => {
   const H = mgHard(), rounds = H >= 2 ? 3 : 2;
   const pool = STORIES.filter((st) => (H === 0 ? st.length === 4 : H === 1 ? st.length <= 5 : H === 2 ? st.length >= 4 : st.length >= 5));
   const reels = shuffle(pool).slice(0, rounds);
@@ -664,10 +772,10 @@ NEW_MG.video.order = (ctx) => new Promise((resolve) => {
 
 // ---------------------------------------------------------------- 📅 Sprint Fit (plan): pack every developer's day exactly
 NEW_MG.plan.fit = (ctx) => new Promise((resolve) => {
-  const H = mgHard(), S = [6, 6, 7, 8][H], CELL = S >= 8 ? 50 : 56, devs = Object.keys(DEV_SKILLS);
+  const PX = onPhone(), H = mgHard(), S = [6, 6, 7, 8][H], CELL = PX ? Math.floor((Math.min(innerWidth, 460) - 56) / S) : S >= 8 ? 50 : 56, devs = Object.keys(DEV_SKILLS);
   const COL = [null, "#f6d27a", "#8fd0b0", "#9fb8f2", "#e9a6c0"], ICONS = ["🧾", "🔧", "🧩", "📊", "🔌", "🎨", "🐛", "🗄️", "📱", "🔒"];
   const blocks = []; let id = 0;
-  devs.forEach(() => { let left = S; while (left > 0) { const L = Math.min(left, 1 + Math.floor(Math.random() * 4)); blocks.push({ id: id++, len: L, to: null, ic: pick(ICONS) }); left -= L; } });
+  devs.forEach(() => { let left = S; while (left > 0) { const L = Math.min(left, 1 + Math.floor(Math.random() * 4)); blocks.push({ id: id++, len: L, to: null, ic: PX ? "" : pick(ICONS) }); left -= L; } });
   const order = shuffle(blocks.map((b) => b.id)), rows = Object.fromEntries(devs.map((d) => [d, []]));
   const used = (d) => rows[d].reduce((t, i) => t + blocks[i].len, 0);
   let sel = null, fails = 0, over = false;
@@ -705,7 +813,8 @@ NEW_MG.plan.fit = (ctx) => new Promise((resolve) => {
 
 // ---------------------------------------------------------------- 🔬 Pixel Check (spot): find the wrong pixels
 NEW_MG.spot.pixel = (ctx) => new Promise((resolve) => {
-  const H = mgHard(), N = [6, 6, 7, 8][H], n = [3, 3, 4, 5][H], BG = "#f6f1ea", CS = N <= 6 ? 40 : N === 7 ? 36 : 32;
+  const PX = onPhone(), H = mgHard(), N = PX ? 6 : [6, 6, 7, 8][H], n = PX ? [3, 3, 4, 4][H] : [3, 3, 4, 5][H], BG = "#f6f1ea";
+  const CS = PX ? Math.max(26, Math.min(44, Math.floor((Phone.H - 410) / 2 / N), Math.floor((innerWidth - 60) / N))) : N <= 6 ? 40 : N === 7 ? 36 : 32;
   const rgb = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), far = (a, c) => Math.hypot(...rgb(a).map((v, k) => v - rgb(c)[k])) > 90;
   const cols = [];                                   // three colours that are easy to tell apart (and apart from the background)
   for (const c of [...MOODS[ctx.brief.mood].palette, "#3a2e3f", "#f2a65a", "#7aa7e8", "#e8705a"]) if (cols.length < 3 && far(c, BG) && cols.every((d) => far(c, d))) cols.push(c);
@@ -732,10 +841,11 @@ NEW_MG.spot.pixel = (ctx) => new Promise((resolve) => {
 });
 
 // ---------------------------------------------------------------- 🃏 Match the Pairs (code): flip-card memory
+const TECH_PX = ["monitor", "bug", "lock", "j_std", "agency", "saves", "gear", "robot", "battery", "database", "chat", "bulb"];
 const TECH = ["💻", "🐛", "🖱️", "⌨️", "🧠", "🔒", "☁️", "📦", "🚀", "🧪", "💾", "🛠️"];
 NEW_MG.code.pairs = (ctx) => new Promise((resolve) => {
-  const H = mgHard(), P = [6, 6, 7, 8][H], cols = P === 7 ? 7 : 4;
-  const deck = shuffle(shuffle(TECH).slice(0, P).flatMap((e) => [e, e])).map((e, i) => ({ e, i, open: false, done: false }));
+  const PX = onPhone(), H = mgHard(), P = PX ? (H >= 3 ? 8 : 6) : [6, 6, 7, 8][H], cols = P === 7 ? 7 : 4;
+  const deck = shuffle(shuffle(PX ? TECH_PX.map((k) => Shop.icon(k)) : TECH).slice(0, P).flatMap((e) => [e, e])).map((e, i) => ({ e, i, open: false, done: false }));
   const ui = mgFrame("code", ctx, { ins: "Find all the pairs.", seconds: [55, 55, 60, 65][H] });
   ui.body.innerHTML = `<div class="m2-pairs" style="grid-template-columns:repeat(${cols},1fr)">${deck.map((c) => `<button class="m2-card" data-i="${c.i}"><span class="f">${c.e}</span><span class="b">&lt;/&gt;</span></button>`).join("")}</div>
     <p class="m2-count">Pairs <b>0</b>/${P}</p>`;
@@ -765,16 +875,17 @@ NEW_MG.code.pairs = (ctx) => new Promise((resolve) => {
 NEW_MG.post.hashtags = (ctx) => new Promise((resolve) => {
   const H = mgHard(), b = ctx.brief, good = [...MOODS[b.mood].words, AUDIENCES[b.audience].word];
   const bad = [...Object.keys(MOODS).filter((m) => m !== b.mood).flatMap((m) => MOODS[m].words), ...Object.keys(AUDIENCES).filter((a) => a !== b.audience).map((a) => AUDIENCES[a].word)];
-  const total = 14 + 3 * H, gap = 1000 - 130 * H;
-  let speed = 70 + 22 * H;
+  const PX = onPhone(), total = PX ? 10 + 2 * H : 14 + 3 * H, gap = PX ? 1500 - 100 * H : 1000 - 130 * H;
+  let speed = PX ? 44 + 8 * H : 70 + 22 * H;
   const seq = shuffle(Array.from({ length: total }, (_, i) => i < Math.round(total / 2))), goodTotal = seq.filter(Boolean).length;
   const ui = mgFrame("post", ctx, { ins: "Pop the hashtags that fit the vibe." });
   const chips = `<div class="m2-chips">${good.map((w) => `<i>#${w}</i>`).join("")}</div>`;
-  ui.body.innerHTML = `<div class="m2-vibe"><span>${MOOD_EMOJI[b.mood]}</span><div><b>${b.business}</b><small>${MOODS[b.mood].words[0]} · for ${AUDIENCES[b.audience].word}</small></div>${H <= 1 ? chips : ""}</div>
+  ui.body.innerHTML = `<div class="m2-vibe"><span>${MOOD_EMOJI[b.mood]}</span><div><b>${b.business}</b><small>${MOODS[b.mood].words[0]} · for ${AUDIENCES[b.audience].word}</small></div>${H <= 1 || PX ? chips : ""}</div>
     <div class="m2-sky"></div><p class="m2-count">❤️ <b class="g">0</b>/${goodTotal} &nbsp; ✖ <b class="x">0</b></p>`;
-  const sky = ui.body.querySelector(".m2-sky"), SH = 330, live = [];
+  const sky = ui.body.querySelector(".m2-sky"), SH = PX ? Math.max(260, Phone.H - 470) : 330, live = [];
+  if (PX) sky.style.height = SH + "px";
   let spawned = 0, pops = 0, badPops = 0, over = false, last = performance.now(), t = 0, nextAt = 500;
-  const finish = () => { if (over) return; over = true; live.forEach((x) => x.el.remove()); setTimeout(() => resolve(clamp(pops / goodTotal - badPops * 0.1, 0, 1)), 500); };
+  const finish = () => { if (over) return; over = true; live.forEach((x) => x.el.remove()); setTimeout(() => resolve(clamp(pops / goodTotal - badPops * (PX ? 0.05 : 0.1), 0, 1)), 500); };
   const spawn = () => {
     const ok = seq[spawned++], w = pick(ok ? good : bad), el = document.createElement("button");
     el.className = "m2-bub"; el.textContent = "#" + w; sky.appendChild(el);
@@ -829,6 +940,7 @@ MG.pong = function (who) {
     };
     const onKey = (e) => { if (e.code === "Space") { e.preventDefault(); hit(); } };
     addEventListener("keydown", onKey); cv.onclick = hit;
+    if (onPhone()) card.addEventListener("pointerdown", hit);                 // a phone: the whole page is your paddle
     const point = (mine) => {
       if (mine) you++; else them++;
       sfx(mine ? "ok" : "bad");

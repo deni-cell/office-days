@@ -326,6 +326,7 @@ const Boost = {
     if (typeof WR_PERK !== "undefined" && sv.wear) { const look = sv.wear[sv.char] || {}; for (const [slot, id] of Object.entries(look)) { const p = WR_PERK[`${slot}:${id}`]; if (p && p[0] === k) v += p[1]; } }
     const bf = (G.today && G.today.buff) || {};                       // today's extras from Zeko's
     for (const x of SNACKS) if (x.buff && x.buff[0] === k && bf[x.id]) v += x.buff[1];
+    const lb = (G.today && G.today.lunchBuff) || {}; if (lb[k]) v += lb[k];        // …and from today's lunch
     return v;
   },
   mult(k) { return 1 + Boost.sum(k); },

@@ -113,7 +113,7 @@ function toast(text) {
   box.appendChild(d); setTimeout(() => d.remove(), 3300);
 }
 function note(text) { if (!onPhone()) toast(text); }       // news you can already see on screen: a phone has no room for it
-function say(text, dur) { G.bubble = { text: String(text).replace(/<[^>]+>/g, ""), t: 0, dur: dur || Math.min(5, 2.4 + text.length * 0.03) }; }
+function say(text, dur) { G.bubble = { text: String(text).replace(/<[^>]+>/g, "").replace(onPhone() ? /\p{Extended_Pictographic}\uFE0F?\s?/gu : /$^/, ""), t: 0, dur: dur || Math.min(5, 2.4 + text.length * 0.03) }; }
 function headPos() {
   const p = G.player, w = G.world.npcs[G.save.char], seat = G.eating || (G.sitting && G.sitting.where === "stool" ? G.sitting : null);
   if (seat) { const st = STOOLS[seat.stool]; return { x: st.x, y: st.top ? 412 - 49 * S : st.y - 50 * S }; }
@@ -322,7 +322,7 @@ const HOWTO_HTML = `<ol class="how-steps">
   <div class="how-keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>E</kbd> interact</span><span><kbd>Esc</kbd> pause</span></div>`;
 
 // a coloured square with a white pixel icon (the dock look)
-const icTile = (k, c) => `<span class="ic-tile" style="--c:${c}">${Shop.icon(k)}</span>`;
+const icTile = (k, c) => `<span class="ic-tile" style="--c:${c}">${Shop.icon(k, onPhone())}</span>`;
 
 // the title: Continue · Saves · How to play. Saves and How to play open as their own page in the panel, with a Back button.
 function titleScreen(view = "home") {
@@ -338,9 +338,10 @@ function titleScreen(view = "home") {
   const show = (v) => {
     panel.className = "menu-panel v-" + v;
     if (v === "home") {
-      panel.innerHTML = `${sv ? `<button class="menu-continue" id="t-cont"><img src="${portraitURL(sv.char)}" alt=""><span class="mc-txt"><b>Continue as ${sv.char}</b>
-          <small>${onPhone() ? `Day ${sv.day} · Level ${sv.level || 1}` : `Day ${sv.day} · Lv ${sv.level || 1} ${rankOf(sv.level || 1)} · ${money(sv.money)}`}</small></span><span class="mc-go">▶</span></button>`
-        : `<button class="menu-continue start" id="t-new">${icTile("play", "#37c46c")}<span class="mc-txt"><b>Start a new game</b><small>Pick who you are and open the office</small></span><span class="mc-go">▶</span></button>`}
+      panel.innerHTML = `${sv ? onPhone() ? `<button class="mbtn go" id="t-cont">${icTile("play", "#1f8a4f")}<span>Continue<small>${sv.char} · Day ${sv.day}</small></span></button>` : `<button class="menu-continue" id="t-cont"><img src="${portraitURL(sv.char)}" alt=""><span class="mc-txt"><b>Continue as ${sv.char}</b>
+          <small>${onPhone() ? `Day ${sv.day} · Level ${sv.level || 1}` : `Day ${sv.day} · Lv ${sv.level || 1} ${rankOf(sv.level || 1)} · ${money(sv.money)}`}</small></span><span class="mc-go">▶︎</span></button>`
+        : onPhone() ? `<button class="btn green menu-start" id="t-new">Start Game</button>`
+        : `<button class="menu-continue start" id="t-new">${icTile("play", "#37c46c")}<span class="mc-txt"><b>Start a new game</b><small>Pick who you are and open the office</small></span><span class="mc-go">▶︎</span></button>`}
         <div class="menu-grid">${sv ? `<button class="mbtn" data-go="saves">${icTile("saves", "#4d8df0")}<span>Saves</span></button>` : ""}
           <button class="mbtn" data-go="how">${icTile("how", "#8a5cf6")}<span>How to play</span></button></div>`;
       if (sv) $("#t-cont").onclick = () => { sfx("ok"); G.save = sv; el.hidden = true; startDay(); };
@@ -348,11 +349,15 @@ function titleScreen(view = "home") {
     } else if (v === "saves") {
       const row = (i) => {
         const o = peekSlot(i), cur = i === SAVE_SLOT && o;
+        if (onPhone()) return !o ? `<div class="ms-slot ph empty"><span class="ms-txt"><b>Empty slot</b></span><button class="btn green small" data-new="${i}">New game</button></div>`
+          : `<div class="ms-slot ph${cur ? " cur" : ""}">${cur ? `<i class="ms-last">Last played</i>` : ""}<div class="ms-who"><img src="${portraitURL(o.char)}" alt=""><span class="ms-txt"><b>${o.char}</b><small>Day ${o.day} · Lv ${o.level || 1}</small></span>
+            <span class="ms-cash">${Shop.icon("coin")}<b>${bigMoney(o.money)}</b></span></div>
+            <div class="ms-acts"><button class="btn green small" data-play="${i}">Play</button><button class="ms-del" data-del="${i}">Delete</button></div></div>`;
         if (!o) return `<div class="ms-slot empty"><span class="ms-n">${i + 1}</span><span class="ms-txt"><b>Empty slot</b></span>
           <button class="btn green small" data-new="${i}">✨ New game</button></div>`;
         return `<div class="ms-slot${cur ? " cur" : ""}"><span class="ms-n">${i + 1}</span><img src="${portraitURL(o.char)}" alt="">
           <span class="ms-txt"><b>${o.char}${cur ? ` <i>last played</i>` : ""}</b><small>Day ${o.day} · Lv ${o.level || 1} · ${money(o.money)}</small></span>
-          <button class="btn green small" data-play="${i}">▶ Play</button><button class="ms-del" data-del="${i}" title="Delete">🗑️</button></div>`;
+          <button class="btn green small" data-play="${i}">▶︎ Play</button><button class="ms-del" data-del="${i}" title="Delete">🗑️</button></div>`;
       };
       panel.innerHTML = `${top("Saves")}<div class="menu-saves">${Array.from({ length: SAVE_SLOTS }, (_, i) => row(i)).join("")}</div>`;
       panel.querySelectorAll("[data-play]").forEach((b) => b.onclick = () => { sfx("ok"); useSlot(+b.dataset.play); G.save = loadSave(); el.hidden = true; startDay(); });
@@ -403,7 +408,49 @@ function paintHow(root) {
   });
 }
 
+// One face, cut from the sprite at the chin and closed with the outline colour, so nothing of the neck or the clothes shows.
+// k: screen pixels per sprite pixel (a whole number, so every pixel is the same size)
+function headCanvas(name, k) {
+  const X0 = 6, W = 36, CUT = 35, H = CUT + 2;
+  const src = document.createElement("canvas"); src.width = W; src.height = H;
+  const x = src.getContext("2d"); x.drawImage(G.img[name], X0, 0, W, CUT + 1, 0, 0, W, CUT + 1);
+  const d = x.getImageData(0, 0, W, H), p = d.data, at = (px, py) => (py * W + px) * 4;
+  let oc = [46, 26, 36];                                                    // the outline: the first solid pixel from the top
+  find: for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (p[at(xx, yy) + 3] > 200) { oc = [p[at(xx, yy)], p[at(xx, yy) + 1], p[at(xx, yy) + 2]]; break find; }
+  const on = (q) => q >= 0 && q < W && p[at(q, CUT) + 3] > 20;
+  for (let xx = 0; xx < W; xx++) if (on(xx) && on(xx - 1) && on(xx + 1)) { const i = at(xx, CUT + 1); p[i] = oc[0]; p[i + 1] = oc[1]; p[i + 2] = oc[2]; p[i + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  const c = document.createElement("canvas"); c.width = W * k; c.height = H * k;
+  const cx = c.getContext("2d"); cx.imageSmoothingEnabled = false; cx.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+// a phone: a title, the eight faces, Start game. Tap a face and a line about them shows up under the faces.
+function selectPhone(from) {
+  G.state = "select";
+  const el = $("#screen"); el.hidden = false; Wardrobe.reset();
+  el.innerHTML = `<div class="pick">
+    <h2>Choose your character</h2>
+    <div class="pick-grid">${TEAM_ORDER.map((n) => `<button class="pick-head" data-n="${n}" aria-label="${n}"></button>`).join("")}</div>
+    <div class="pick-info"></div>
+    <div class="pick-acts"><button class="mback" id="s-back">${Shop.icon("back")}<span>Back</span></button><button class="btn green pick-go" id="s-go">Start game</button></div></div>`;
+  const box = el.querySelector(".pick"), grid = el.querySelector(".pick-grid"), info = el.querySelector(".pick-info");
+  const dpr = window.devicePixelRatio || 1, k = Math.max(Math.ceil(dpr), Math.min(Math.floor(3 * dpr), Math.floor(grid.clientWidth / 4 * dpr * 0.92 / 36)));
+  const heads = [...grid.children];
+  heads.forEach((b) => { const c = headCanvas(b.dataset.n, k); c.style.width = c.width / dpr + "px"; c.style.height = c.height / dpr + "px"; b.appendChild(c); });
+  let sel = null;
+  heads.forEach((b) => b.onclick = () => {
+    sfx("pop"); sel = b.dataset.n; box.classList.add("has");
+    heads.forEach((h) => h.classList.toggle("sel", h === b));
+    info.innerHTML = `<b>${sel}</b><small>${TEAM[sel].perk}</small>`;
+  });
+  $("#s-back").onclick = () => { sfx("pop"); titleScreen(from); };
+  $("#s-go").onclick = () => {
+    if (!sel) { sfx("bad"); box.classList.remove("nudge"); void box.offsetWidth; box.classList.add("nudge"); return; }      // nobody picked yet: the title blinks
+    sfx("ok"); Wardrobe.reset(); G.save = newSave(sel); writeSave(); el.hidden = true; G.forceIntro = true; startDay();
+  };
+}
 function selectScreen(from = "home") {
+  if (onPhone()) return selectPhone(from);
   G.state = "select";
   const el = $("#screen"); el.hidden = false;
   el.innerHTML = `<div class="select"><div class="menu-top sel-top"><button class="mback" id="s-back">${Shop.icon("back")}<span>Back</span></button><h2>Who are you today?</h2><span class="mt-pad"></span></div><div class="grid">${TEAM_ORDER.map((n) => `
@@ -475,7 +522,7 @@ async function endDay(reason) {
   G.projects = []; renderProjects();
   G.prompt = null; $("#prompt").hidden = true;
   if (G.modal) UI.close();
-  Prog.claimLeft();
+  const auto = Prog.claimLeft() || { n: 0, cash: 0, xp: 0, chest: false };
   const t = G.today, sv = G.save;
   sv.lastEarned = t.earned || 0;
   const best = Object.entries(t.helped).sort((a, b) => b[1] - a[1])[0];
@@ -483,16 +530,33 @@ async function endDay(reason) {
   const goal = dayGoal(sv.day), closing = reason === "closing", day = sv.day;
   const dayXP = t.xp || 0, qs = t.quests || [], qDone = qs.filter((q) => q.done).length;
   const lvUp = sv.level - (t.lvStart == null ? sv.level : t.lvStart), need = Prog.need(sv.level), pct = Math.min(100, sv.xp / need * 100);
-  const avg = t.tasks ? t.stars / t.tasks : 0, chests = Prog.chests();
+  const avg = t.tasks ? t.stars / t.tasks : 0, chests = Prog.chests() + (auto.chest ? 1 : 0);
   const extra = Prog.evening(t.earned || 0);                       // Bonus Cheque / Interest: paid right now
   for (const x of extra) sv.money += x[2];
+  if (auto.n) extra.push(["📋", `${auto.n} job${auto.n === 1 ? "" : "s"} claimed`, auto.cash, auto.xp]);
+  const xtra = ([, n, v, xp]) => `${n} <b>${v ? "+" + money(v) : ""}${xp ? `${v ? " · " : ""}+${xp} XP` : ""}</b>`;
   sv.day += 1; sv.today = null; sv.energy = 100; sv.water = 100; sv.hunger = DAY_HUNGER; writeSave();
 
   // six bright tiles, nothing else: each pops in, its number counts up, a goal you hit gets a sticker
   const cnt = (to, from = 0) => `<i class="de-num" data-from="${from}" data-to="${to}">${from.toLocaleString()}</i>`;
   const tile = (ic, big, small, cls = "", win = false) => `<div class="de-tile ${cls}${win ? " win" : ""}"><span>${ic}</span><b>${big}</b><small>${small}</small>${win ? `<em>✓</em>` : ""}</div>`;
   const ov = document.createElement("div"); ov.id = "dayend"; ov.className = `g-${gr.g}`;
-  ov.innerHTML = `<div class="de-rays"></div><div class="confetti">${Array.from({ length: 70 }, (_, i) =>
+  const hitC = t.clients >= goal, hitS = t.tasks > 0 && avg >= 2.5;
+  if (onPhone()) { ov.classList.add("ph"); ov.innerHTML = `<div class="de-box">
+      <div class="de-banner"><small>DAY COMPLETE</small><h1>Day ${day}</h1></div>
+      <div class="de-main"><div class="de-sum">
+        <div class="de-hero money">${icTile("coins", "#2fb36b")}<div><b>$${cnt(t.earned)}</b><small>earned today</small></div></div>
+        <div class="de-two">
+          <div class="de-stat${hitC ? " met" : ""}">${icTile("people", "#3d7be0")}<div><b>${cnt(t.clients)}/${goal}</b><small>clients</small></div>${hitC ? `<em>✓</em>` : ""}</div>
+          <div class="de-stat${hitS ? " met" : ""}">${icTile("star", "#8a5cf6")}<div><b class="st">${t.tasks ? starStr(Math.round(avg)) : "—"}</b><small>${t.tasks} task${t.tasks === 1 ? "" : "s"}</small></div>${hitS ? `<em>✓</em>` : ""}</div>
+        </div>
+        ${extra.length ? `<div class="de-extra">${extra.map((x) => `<span>${xtra(x)}</span>`).join("")}</div>` : ""}
+      </div></div>
+      <div class="de-lv"><span class="de-lvn">LV <b>${sv.level}</b></span><div class="de-lvbar"><i></i></div><span class="de-lvxp">+${dayXP.toLocaleString()} XP</span>${lvUp > 0 ? `<em>Level up!</em>` : ""}</div>
+      <div class="de-chest" hidden></div>
+      <div class="de-actions de-min"><button class="btn green" id="e-next">${chests ? (chests > 1 ? `Open your ${chests} chests` : "Open your chest") : "Continue"}</button></div>
+    </div>`; }
+  else ov.innerHTML = `<div class="de-rays"></div><div class="confetti">${Array.from({ length: 70 }, (_, i) =>
       `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 2.4}s;animation-duration:${2.2 + Math.random() * 1.6}s;background:${["#f2a65a", "#7cc6a6", "#f08fb0", "#7aa7e8", "#ffe08a", "#c9a7ff"][i % 6]}"></i>`).join("")}</div>
     <div class="de-box">
       <div class="de-banner"><small>🎉 DAY COMPLETE</small><h1>Day ${day}</h1></div>
@@ -502,17 +566,17 @@ async function endDay(reason) {
           ${tile("👥", `${cnt(t.clients)}/${goal}`, "clients", "", t.clients >= goal)}
           ${tile("⭐", t.tasks ? starStr(Math.round(avg)) : "—", `${t.tasks} task${t.tasks === 1 ? "" : "s"}`, "stars", t.tasks > 0 && avg >= 2.5)}
         </div>
-        ${extra.length ? `<div class="de-extra">${extra.map(([ic, n, v]) => `<span>${ic} ${n} <b>+${money(v)}</b></span>`).join("")}</div>` : ""}
+        ${extra.length ? `<div class="de-extra">${extra.map((x) => `<span>${x[0]} ${xtra(x)}</span>`).join("")}</div>` : ""}
         ${best ? `<div class="de-mvp"><img src="${portraitURL(best[0])}" alt=""><span><b>${best[0]}</b> was your teammate of the day</span></div>` : ""}
       </div>
       <div class="de-lv"><span class="de-lvn">LV <b>${sv.level}</b></span><div class="de-lvbar"><i></i></div><span class="de-lvxp">+${dayXP.toLocaleString()} XP</span>${lvUp > 0 ? `<em>⬆ Level up!</em>` : ""}</div>
       <div class="de-chest" hidden></div>
-      <div class="de-actions de-min"><button class="btn green big" id="e-next">${chests ? (chests > 1 ? "Open your 2 chests 🎁" : "Open your chest 🎁") : "Head home 🌙"}</button></div>
+      <div class="de-actions de-min"><button class="btn green big" id="e-next">${chests ? (chests > 1 ? `Open your ${chests} chests 🎁` : "Open your chest 🎁") : "Head home 🌙"}</button></div>
     </div>`;
   document.body.appendChild(ov); G.modal = true; G.keys = {};
   // the show: banner, tiles popping one by one with their numbers counting up, XP filling
   sfx("done");
-  ov.querySelectorAll(".de-tile").forEach((el, n) => setTimeout(() => {
+  ov.querySelectorAll(".de-tile, .de-hero, .de-stat").forEach((el, n) => setTimeout(() => {
     if (!ov.isConnected) return;
     sfx("pop");
     const c = el.querySelector(".de-num"); if (!c) return;
@@ -531,7 +595,7 @@ async function endDay(reason) {
       ov.dataset.chested = "1"; ov.classList.add("chesting");
       ov.querySelector(".de-banner").hidden = true; ov.querySelector(".de-main").hidden = true; ov.querySelector(".de-lv").hidden = true; ov.querySelector(".de-actions").hidden = true;
       const host = ov.querySelector(".de-chest"); host.hidden = false;
-      try { await Prog.openChests(chests, host); } catch (err) { console.error(err); }   // a chest must never stop the next day
+      try { await Prog.openChests(chests, host, auto.chest); } catch (err) { console.error(err); }   // a chest must never stop the next day
     }
     leave(); nightFall();
   };
@@ -540,19 +604,23 @@ async function endDay(reason) {
 // ================================================================== between two days: the lights go off, the night passes, a new morning
 function nightFall() {
   const sv = G.save, day = sv.day, goal = dayGoal(day);
-  const news = [...SNACKS.filter((x) => x.day === day).map((x) => `<span title="${x.name}">${x.icon}</span>`),
+  const news = [...SNACKS.filter((x) => x.day === day && !(onPhone() && x.cat === "grocery")).map((x) => `<span title="${x.name}">${Shop.pic(x)}</span>`),
     ...(Shop.data ? Shop.data.decor.filter((d) => d.day === day).map((d) => `<span title="${d.name}"><img src="${Shop.img[d.id].src}" alt=""></span>`) : [])].slice(0, 6);
   const ov = document.createElement("div"); ov.id = "nightfall";
   const stars = Array.from({ length: 70 }, () => `<i style="left:${Math.random() * 100}%;top:${Math.random() * 62}%;animation-delay:${(Math.random() * 3).toFixed(2)}s;--s:${(1 + Math.random() * 2).toFixed(1)}px"></i>`).join("");
-  const city = Array.from({ length: 16 }, (_, i) => { const h = 70 + Math.round(Math.random() * 150), w = 44 + Math.round(Math.random() * 50);
+  const city = Array.from({ length: 16 }, (_, i) => { const px = onPhone(), h = px ? 20 * (3 + Math.floor(Math.random() * 8)) + 4 : 70 + Math.round(Math.random() * 150), w = px ? 16 * (3 + Math.floor(Math.random() * 3)) + 2 : 44 + Math.round(Math.random() * 50);      // a phone: pixel buildings, sized to their window grid
     return `<b style="height:${h}px;width:${w}px;--d:${(0.3 + Math.random() * 1.3).toFixed(2)}s"></b>`; }).join("");
-  ov.innerHTML = `<div class="nf-dawn"></div><div class="nf-stars">${stars}</div><div class="nf-moon"></div><div class="nf-sun"></div>
+  ov.innerHTML = `<div class="nf-dawn"></div><div class="nf-stars">${stars}</div><div class="nf-moon">${onPhone() ? Phone.art("moon") : ""}</div><div class="nf-sun">${onPhone() ? Phone.art("sun") : ""}</div>
     <div class="nf-city">${city}</div>
-    <div class="nf-say">🌙 Lights off. See you tomorrow…</div>
+    ${onPhone() ? `<div class="nf-say two"><b>Lights off.</b><b>See you tomorrow.</b></div>
+    <div class="nf-card ph"><div class="nf-hero">${Shop.icon("sun")}<small>GOOD MORNING</small><h1>Day ${day}</h1></div>
+      <div class="nf-goals"><div>${icTile("people", "#3d7be0")}<span><b>${goal}</b><small>clients today</small></span></div><div>${icTile("alarm", "#8a5cf6")}<span><b>18:00</b><small>closing time</small></span></div></div>
+      <button class="btn green" id="nf-go">Let's go</button></div>`
+    : `<div class="nf-say">🌙 Lights off. See you tomorrow…</div>
     <div class="nf-card"><small>☀️ GOOD MORNING</small><h1>Day ${day}</h1>
       <div class="nf-pills"><span>👥 <b>${goal}</b> clients</span><span>🕘 9:00 – 18:00</span></div>
       ${news.length ? `<div class="nf-new"><small>New today</small><div>${news.join("")}</div></div>` : ""}
-      <button class="btn green big" id="nf-go">Let's go ▶</button></div>`;
+      <button class="btn green big" id="nf-go">Let's go ▶︎</button></div>`}`;
   document.body.appendChild(ov); G.modal = true; G.keys = {};
   let stage = 0;
   const dawn = () => {
@@ -612,7 +680,7 @@ async function runIntro() {
     G.tourMarks = st.spots.map((k) => SPOT[k]); G.tourBang = st.bang || null;
     const card = showModal(`<div class="tour-card"><div class="pic"></div><div class="tour-txt"><b class="who">${st.who}</b><p>${st.text}</p></div>
       <div class="tour-nav"><button class="btn secondary" data-v="skip" ${i === steps.length - 1 ? 'style="visibility:hidden"' : ""}>Skip</button>
-      <button class="btn green" data-v="next">${i === steps.length - 1 ? "Let's go!" : "Next ▶"}</button></div></div>`);
+      <button class="btn green" data-v="next">${i === steps.length - 1 ? "Let's go!" : "Next ▶︎"}</button></div></div>`);
     card.querySelector(".pic").appendChild(portraitCanvas(G.img[st.who], 72));
     G.tourCard = card; placeTourCard(card, G.tourMarks);
     const v = await new Promise((resolve) => {
@@ -647,23 +715,23 @@ const Tut = {
     const c = G.clients.find((x) => !x.leaving && !x.gone); if (!c) return;
     const p = c.proj, who = p.stages[0][0].who, host = Tut.host();
     let k = null;
-    if (c.state === "arriving") k = "in";
-    else if (c.sat && p.stage < 0) k = "hi";
+    if (c.sat && p.stage < 0) k = "hi";             // not while they walk in: at the door half of them is still outside the room
     else if (p.stage >= 0 && !p.ready) k = "task";
     else if (p.ready) k = "deliver";
     if (!k || Tut.seen[k]) return;
     Tut.seen[k] = true;
     const desk = Tut.deskSpot(who);
-    const steps = {
-      in: [{ text: `📣 Your first client just walked in!<br>Clients always come in through this door.`, spots: [[MEET_DOOR.x - 120, 0, MEET_DOOR.x + 120, MEET_DOOR.y + 60]] }],
+    const all = {
+      in: [{ text: `📣 Your first client just walked in!<br>Clients always come in through this door.`, spots: [SPOT.table] }],
       hi: [{ text: `That's <b>${c.name}</b> from ${p.brief.business.replace(/\.$/, "")}. They wait at the meeting table.`, spots: [SPOT.table] },
            { text: onPhone() ? `<b>Tap ${c.name}</b> to walk over and say hi 👋` : `Walk over and press <b>E</b> to say hi 👋`, spots: [SPOT.table] }],
-      task: [{ text: `This card is the project. ${c.name} needs a <b>${p.title.toLowerCase()}</b>: just one task.`, el: "#projects .pcard, #projects > *" },
-             { text: `<b>${who}</b> does that part. See the <b class='h2-bang'>!</b> over the desk?`, spots: desk ? [desk] : [], bang: who },
+      task: [{ text: onPhone() ? `Up here is your client. ${c.name} needs a <b>${p.title.toLowerCase()}</b>: just one task.` : `This card is the project. ${c.name} needs a <b>${p.title.toLowerCase()}</b>: just one task.`, el: "#projects .pcard, #projects > *" },
+             { text: onPhone() ? `<b>${who}</b> does that part, here at this desk.` : `<b>${who}</b> does that part. See the <b class='h2-bang'>!</b> over the desk?`, spots: desk ? [desk] : [], bang: who },
              { text: onPhone() ? `<b>Tap ${who}</b>. You'll play a quick mini-game together 🎮` : `Walk to ${who} and press <b>E</b>. You'll play a quick mini-game together 🎮`, spots: desk ? [desk] : [] }],
       deliver: [{ text: `Nice work! 🎉 The ${p.title.toLowerCase()} is ready.`, spots: [] },
                 { text: onPhone() ? `Bring it back: <b>tap ${c.name}</b> at the meeting table 📦` : `Bring it back to <b>${c.name}</b>: walk to the meeting table and press <b>E</b> 📦`, spots: [SPOT.table] }],
-    }[k];
+    };
+    const steps = k === "hi" ? [...all.in, ...all.hi] : all[k];      // they've sat down: "your first client walked in", then who they are
     Tut.busy = true;
     guideCards(host, steps).then(() => { Tut.busy = false; });
   },
@@ -679,9 +747,10 @@ async function guideCards(who, steps) {
     if (target) target.classList.add("tour-target");
     G.tourCard = null;
     const card = showModal(`<div class="tour-card"><div class="pic"></div><div class="tour-txt"><b class="who">${who}</b><p>${st.text}</p></div>
-      <div class="tour-nav"><span></span><button class="btn green" data-v="next">${last ? "Got it!" : "Next ▶"}</button></div></div>`);
+      <div class="tour-nav"><span></span><button class="btn green" data-v="next">${last ? "Got it!" : "Next ▶︎"}</button></div></div>`);
     card.querySelector(".pic").appendChild(portraitCanvas(G.img[who], 72));
-    if (target) {
+    if (target && onPhone()) Phone.cardAt(card, target.getBoundingClientRect());
+    else if (target) {
       const r = target.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
       const left = r.left > innerWidth / 2 ? r.left - cw - 22 : r.right + 22;
       card.style.left = clamp(left, 12, innerWidth - cw - 12) + "px"; card.style.top = clamp(r.top + r.height / 2 - ch / 2, 12, innerHeight - ch - 12) + "px";
@@ -789,7 +858,7 @@ function updateClients(dt, running) {
     }
     if (c.leaving && c.state !== "leaving") { c.state = "leaving"; c.sat = false; c.path = findPath(c, MEET_DOOR); }
     if (running && !c.mad && c.coffee <= 0 && c.proj.stage >= 0 && !c.proj.ready && !c.leaving) clientStormsOff(c);
-    if (running && (c.state === "waiting" || c.state === "seated" || c.state === "toSeat") && c.proj.stage >= 0) c.coffee = Math.max(0, c.coffee - dt * MIN_PER_SEC * (100 / 200) * PERSONALITIES[c.proj.persona].drain * Prog.drainMult(c) * (curseOn("patience") ? 0 : curseOn("golden") ? 2 : 1));
+    if (running && (c.state === "waiting" || c.state === "seated" || c.state === "toSeat") && c.proj.stage >= 0 && !c.proj.ready) c.coffee = Math.max(0, c.coffee - dt * MIN_PER_SEC * (100 / 200) * PERSONALITIES[c.proj.persona].drain * Prog.drainMult(c) * (curseOn("patience") ? 0 : curseOn("golden") ? 2 : 1));
   }
   const before = G.clients.length;
   G.clients = G.clients.filter((c) => !c.gone);
@@ -825,22 +894,23 @@ function interactables() {
     if (n === me) continue;
     const mine = tasks.find((x) => x.t.who === n), st = G.npc[n], away = st && st.state !== "sit";
     for (const sp of G.world.npcs[n].talks)
-      list.push({ x: sp[0], y: sp[1], r: 115, kind: "npc", name: n, task: mine,
+      list.push({ x: sp[0], y: sp[1], r: 115, kind: "npc", name: n, task: mine, prio: mine || (n === "Deni" && G.wantFood && !away) ? 0 : -60,
         label: n === "Deni" && G.wantFood && !away ? "Ask Deni to order food 🍕" : mine ? `Help <u>${n}</u>: ${GAMES[mine.t.game].task}${away ? " (away)" : ""}` : away ? `${n} is away` : `Talk to ${n}` });
-    if (away) list.push({ x: st.x, y: st.y, r: 100, kind: "npc", name: n, task: mine, here: true,
+    if (away) list.push({ x: st.x, y: st.y, r: 100, kind: "npc", name: n, task: mine, here: true, prio: mine ? 0 : -60,
       label: mine ? `Help <u>${n}</u>: ${GAMES[mine.t.game].task}` : `Talk to ${n}` });
   }
-  if (Agency.has("walkie") && (G.today.radio || 0) < 3) {
+  if (Agency.has("walkie") && (G.today.radio || 0) < Agency.radioMax()) {
     const r = tasks.find((x) => x.t.who !== me && G.npc[x.t.who] && G.npc[x.t.who].state === "sit");
     if (r) list.push({ x: G.player.x, y: G.player.y, r: 1, prio: -200, kind: "radio", task: r, name: r.t.who,
-      label: `📻 Radio <u>${r.t.who}</u>: ${GAMES[r.t.game].task} (${3 - (G.today.radio || 0)} left)` });
+      label: `📻 Radio <u>${r.t.who}</u>: ${GAMES[r.t.game].task}${Agency.radioMax() === Infinity ? "" : ` (${Agency.radioMax() - (G.today.radio || 0)} left)`}` });
   }
   for (const mySp of G.world.npcs[me].talks)
     list.push(myTask ? { x: mySp[0], y: mySp[1], r: 115, kind: "desk", task: myTask, label: `Work at your desk: ${GAMES[myTask.t.game].task}` }
-      : { x: mySp[0], y: mySp[1], r: 105, kind: "sitdesk", label: "Sit at your desk 🪑" });
+      : { x: mySp[0], y: mySp[1], r: 105, prio: 20, kind: "sitdesk", label: "Sit at your desk 🪑" });
   for (const c of G.clients) {
     if (c.state !== "waiting" && c.state !== "seated") continue;
     const p = c.proj;
+    if (onPhone() && p.stage >= 0 && !p.ready && c.coffee >= 97) continue;       // a phone: you said hi, that's it. Later only a coffee top-up, or the delivery
     const label = p.stage < 0 ? `Say hi to ${c.name}` : p.ready ? `Deliver the ${p.title.toLowerCase()} to ${c.name}` : c.coffee < 97 ? `Top up ${c.name}'s coffee ☕` : `Chat with ${c.name}`;
     const prio = p.stage < 0 || p.ready ? 120 : c.coffee < 97 ? 70 : -80;          // a chat never beats a stool or the coffee machine
     list.push({ x: c.x, y: c.y, r: c.sat ? 200 : 125, kind: "client", c, label, prio });     // at the table: from behind them or from its end
@@ -862,6 +932,14 @@ function interactables() {
   list.push({ x: PONG.x, y: PONG.y, r: 270, kind: "pong", label: "Play ping pong 🏓" });
   Shop.interactables(list);
   return list;
+}
+// The yellow button is for what moves the day on: a task, a client to greet or deliver to, lunch. Anything else you happen to stand next to is grey.
+function mainStep(it) {
+  if (Tut.on() || (G.tourMarks && G.tourMarks.length)) return true;
+  if (it.task) return true;
+  if (it.kind === "client") return it.c.proj.stage < 0 || !!it.c.proj.ready;
+  if (it.kind === "npc") return it.name === "Deni" && !!G.wantFood;
+  return /^shop:(eat|here|pickup|wait)$/.test(it.kind);
 }
 function nearestInteractable() {
   const p = G.player; let best = null, bd = 1e9;
@@ -1057,7 +1135,7 @@ function finishDeliver(c, total, st) {
   G.nextSpawn = Math.max(G.nextSpawn, G.clock + rand(6, 12));
   c.leaving = true; saveProgress(); renderProjects();
   if (G.today.clients >= dayGoal(G.save.day)) setTimeout(() => { if (G.state === "play") endDay(); }, 1800);
-  else if (!G.save.shopTour) G.tourAt = G.time + 0.9;          // Lav's shop tour, right after the first client (waits for any open window)
+  else if (!G.save.shopTour) { G.tourAt = G.time + 0.5; Shop.renderDock(); }      // Lav's shop tour, right after the first client. Until he starts, the buttons stay locked (Shop.unlocked)
 }
 function saveProgress() { if (G.today && G.state === "play") G.today.clock = Math.round(G.clock); G.save.today = G.today; G.save.energy = Math.round(G.energy); G.save.water = Math.round(G.water); Shop.save(); writeSave(); }
 
@@ -1289,7 +1367,9 @@ function renderCurseBadge() {
   if (!c) { el.hidden = true; return; }
   const d = DEALS[c.id];
   el.hidden = false;
-  el.innerHTML = `🩸 ${d.icon} ${d.name}${c.id === "brilliance" ? ` · ${c.uses} left` : ""}`;
+  const home = document.querySelector(onPhone() ? "#hud .clock" : "#hud .stats");
+  if (home && el.parentNode !== home) home.appendChild(el);
+  el.innerHTML = onPhone() ? `${Shop.icon("i_nona")}${c.id === "brilliance" ? `<i>${c.uses}</i>` : ""}` : `🩸 ${d.icon} ${d.name}${c.id === "brilliance" ? ` · ${c.uses} left` : ""}`;
   el.title = "What does it do?";
   el.onclick = () => { if (G.state === "play" && !G.modal) { sfx("pop"); nonasCurse(true); } };
 }
@@ -1318,10 +1398,18 @@ setInterval(checkLose, 500);              // also runs while a popup has the gam
 function loseDay() {
   G.lostShown = true; G.hungerShown = G.tiredShown = G.thirstShown = true; Shop.stopPlacing();     // no other "empty bar" popup on top of this one G.sitting = null; G.busy = false; G.guide = null;
   sfx("bad");
-  const card = UI.win({ icon: "😵", title: "You lost today", wallet: false, wide: false, theme: "t-pause", closable: false,
-    body: `<p class="pz-warn">You ran out of energy, water and food. Take breaks, drink water and order lunch before the bars run dry.</p>
-      <div class="pz-confirm"><button class="btn" data-v="go">🔁 Restart day ${G.save.day}</button></div>` });
+  if (G.modal) UI.close();
+  const card = showModal(`<div class="oot2"><div class="oot2-rain">${Array.from({ length: 22 }, (_, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${((k * 0.29) % 1.6).toFixed(2)}s;animation-duration:${(0.9 + (k % 4) * 0.18).toFixed(2)}s"></i>`).join("")}</div>
+    <div class="oot2-cloud">${Shop.icon("raincloud")}</div>
+    <h2 class="oot2-t">Out of fuel…</h2>
+    <p class="oot2-sub">Energy, water and food all hit <b>zero</b></p>
+    <div class="oot2-zero"><span>Energy<b>0</b></span><span>Water<b>0</b></span><span>Food<b>0</b></span></div>
+    <p class="oot2-short">Rest, drink and eat <b>before</b> they run dry</p>
+    ${onPhone() ? `<button class="oot2-btn ad" data-v="ad">${Shop.icon("play")}<span>Watch ad to continue</span></button>` : ""}
+    <button class="oot2-btn" data-v="go">${Shop.icon("restart")}<span>${onPhone() ? "Restart day" : `Try day ${G.save.day} again`}</span></button>${onPhone() ? `<p class="oot2-soon" hidden>Coming soon with the App Store version</p>` : ""}</div>`);
+  card.classList.add("swel"); $("#modal").classList.add("dim", "sad");
   card.querySelector("[data-v=go]").onclick = () => restartDay();
+  const ad = card.querySelector("[data-v=ad]"); if (ad) ad.onclick = () => { sfx("pop"); card.querySelector(".oot2-soon").hidden = false; };
 }
 
 function outOfTime() {                       // 18:00 and the client goal isn't met: same day again
@@ -1337,9 +1425,11 @@ function outOfTime() {                       // 18:00 and the client goal isn't 
     <p class="oot2-sub">The office closed at <b>${fmtTime(DAY_END)}</b></p>
     <div class="oot2-bar"><em style="width:${pct}%"></em><span>${t.clients} / ${goal} clients</span></div>
     <p class="oot2-short">${short === 1 ? "So close… just <b>1 client</b> short" : `<b>${short} clients</b> short`}</p>
-    <button class="oot2-btn" data-v="go">${Shop.icon("restart")}<span>Try day ${G.save.day} again</span></button></div>`);
+    ${onPhone() ? `<button class="oot2-btn ad" data-v="ad">${Shop.icon("play")}<span>Watch ad to continue</span></button>` : ""}
+    <button class="oot2-btn" data-v="go">${Shop.icon("restart")}<span>${onPhone() ? "Restart day" : `Try day ${G.save.day} again`}</span></button>${onPhone() ? `<p class="oot2-soon" hidden>Coming soon with the App Store version</p>` : ""}</div>`);
   card.classList.add("swel"); $("#modal").classList.add("dim", "sad");
   card.querySelector("[data-v=go]").onclick = () => restartDay();
+  const ad = card.querySelector("[data-v=ad]"); if (ad) ad.onclick = () => { sfx("pop"); card.querySelector(".oot2-soon").hidden = false; };
 }
 
 // ================================================================== pause menu (Esc)
@@ -1347,10 +1437,13 @@ function pauseMenu(away) {
   const sv = G.save;
   const show = (view) => {
     if (view === "restart") {                               // "are you sure?": it loses today's progress
-      const card = UI.win({ icon: "🔁", title: `Restart day ${sv.day}?`, wallet: false, wide: false, theme: "t-pause pz3", closable: false,
-        body: `<p class="pz-warn">Today starts again from the morning. You keep everything from before today.</p>
-          <div class="pz-confirm"><button class="btn secondary" data-v="back">Never mind</button><button class="btn" data-v="go">Restart the day</button></div>` });
-      card.querySelector('[data-v="back"]').onclick = () => { sfx("pop"); show(null); };
+      const card = UI.win({ icon: "", title: `Restart day ${sv.day}?`, wallet: false, wide: false, theme: "t-pause pz3", closable: false,
+        body: `<button class="mback pz-back" data-v="back">${Shop.icon("back")}<span>Back</span></button>
+          <p class="pz-warn">Today starts again from the morning. You keep everything from before today.</p>
+          <div class="pz-confirm two"><button class="btn secondary" data-v="back">Never mind</button><button class="btn" data-v="go">Restart the day</button></div>` });
+      const ic = card.querySelector(".win-ic"), bk = card.querySelector(".pz-back");      // Back sits top left, next to the title
+      if (ic && bk) ic.replaceWith(bk);
+      card.querySelectorAll('[data-v="back"]').forEach((x) => x.onclick = () => { sfx("pop"); show(null); });
       card.querySelector('[data-v="go"]').onclick = () => { sfx("pop"); UI.close(); restartDay(); };
       UI.onEsc = () => show(null);
       return;
@@ -1365,10 +1458,11 @@ function pauseMenu(away) {
       UI.onEsc = () => show(null);
       return;
     }
-    const card = UI.win({ icon: away ? "😴" : "⏸️", title: away ? "Welcome back!" : "Paused", sub: "Nothing drains while you're here.", wallet: false, wide: false, theme: "t-pause pz3",
-      body: `<button class="btn green big pz-resume" data-v="resume">▶ Resume</button>
+    const card = UI.win({ icon: onPhone() ? Shop.icon(away ? "sleep" : "alarm") : away ? "😴" : "⏸️", title: away ? "Welcome back!" : "Paused", sub: "Nothing drains while you're here.", wallet: false, wide: false, theme: "t-pause pz3",
+      body: `<button class="btn green big pz-resume" data-v="resume">▶︎ Resume</button>
         <div class="mlist">
           <button class="mrow" data-v="sound">${icTile(UI.muted ? "mute" : "sound", "#8a5cf6")}<span>Sound</span><em class="tgl ${UI.muted ? "" : "on"}"><i></i></em></button>
+          ${onPhone() && !away ? `<button class="mrow" data-v="stats">${icTile("star", "#2fb36b")}<span>My stats</span><em>›</em></button>` : ""}
           <button class="mrow" data-v="how">${icTile("how", "#3d7be0")}<span>How to play</span><em>›</em></button>
           <button class="mrow" data-v="restart">${icTile("restart", "#f08a3c")}<span>Restart day</span><em>›</em></button>
           <button class="mrow" data-v="menu">${icTile("home", "#ec5f97")}<span>Main menu</span><em>›</em></button>
@@ -1376,6 +1470,7 @@ function pauseMenu(away) {
     card.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
       const v = b.dataset.v; sfx("pop");
       if (v === "sound") { UI.toggleSound(); return show(null); }
+      if (v === "stats") { UI.close(); return Phone.stats(); }
       if (v === "restart" || v === "how") return show(v);
       UI.close();
       if (v === "menu") { saveProgress(); G.clients = []; G.projects = []; titleScreen(); }
@@ -1442,15 +1537,20 @@ function patienceLeft(c) {        // real seconds until the client's coffee runs
 }
 // a phone has no room for cards: one small chip per client. Their face, their name, the time left. Tap it and you walk to their next step.
 function renderChips(el) {
-  const html = G.projects.map((p) => {
+  const now = Date.now();
+  const html = G.projects.map((p, i) => {
     const c = p.client;
+    if (p.stage < 0) {                 // someone new: their chip says hello for a few seconds, then stays away until you've talked to them
+      if (p.newAt == null && !G.modal) p.newAt = now;
+      if (p.newAt != null && now - p.newAt > 5000) return "";
+    }
     let timer = "";
-    const st = p.stage < 0 ? `<i class="pc-st">👋 New</i>` : p.ready ? `<i class="pc-st pay">💰 Done</i>` : "";
+    const st = p.stage < 0 ? `<i class="pc-st">New</i>` : "", done = p.stage >= 0 && p.ready;
     if (p.stage >= 0) {
       const left = patienceLeft(c), m = Math.floor(left / 60), sec = Math.floor(left % 60);
-      timer = curseOn("patience") ? `<span class="cd frozen">⏳</span>` : left <= 0 ? `<span class="cd grumpy">😤</span>` : `<span class="cd ${left < 30 ? "low" : ""}">${m}:${String(sec).padStart(2, "0")}</span>`;
+      timer = done ? `<span class="cd ok"><b class="pc-ok">✓</b>${left > 0 ? `${m}:${String(sec).padStart(2, "0")}` : ""}</span>` : curseOn("patience") ? `<span class="cd frozen">∞</span>` : left <= 0 ? `<span class="cd grumpy">0:00</span>` : `<span class="cd ${left < 30 ? "low" : ""}">${m}:${String(sec).padStart(2, "0")}</span>`;
     }
-    return `<div class="pcard chip ${c.diamond ? "diamond" : c.boss ? "boss" : c.vip ? "vip" : ""}"><img src="${clientPortraitURL(c.idx)}" alt=""><b class="pc-n">${c.name}</b>${st}${timer}</div>`;
+    return `<div data-i="${i}" class="pcard chip ${done ? "done " : ""}${c.diamond ? "diamond" : c.boss ? "boss" : c.vip ? "vip" : ""}"><img src="${clientPortraitURL(c.idx)}" alt=""><b class="pc-n">${c.name}</b>${st}${timer}</div>`;
   }).join("");
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
 }
@@ -1514,16 +1614,21 @@ function updateHUD() {
   const tm = $("#hud-time"), ck = G.clock; tm.textContent = fmtTime(Math.min(ck, DAY_END));     // the hour warms up as closing gets near
   tm.classList.toggle("mid", ck >= DAY_END - 180 && ck < DAY_END - 60); tm.classList.toggle("late", ck >= DAY_END - 60 && ck < DAY_END - 30); tm.classList.toggle("end", ck >= DAY_END - 30);
   tm.closest(".clock").classList.toggle("closing", ck >= DAY_END - 30 && ck < DAY_END);
-  $("#hud-goal").textContent = `${G.today.clients}/${dayGoal(G.save.day)}${onPhone() ? "" : " clients"}`;
+  if (onPhone()) { const gl = $("#hud-goal"), h = `${Phone.em("people")}${G.today.clients}/${dayGoal(G.save.day)}`; if (gl.dataset.h !== h) { gl.innerHTML = h; gl.dataset.h = h; } }      // a phone: a person icon, no word
+  else $("#hud-goal").textContent = `${G.today.clients}/${dayGoal(G.save.day)} clients`;
   $("#hud-money").textContent = money(G.save.money);
   Prog.renderHUD();
   const e = $("#hud-energy"); e.style.width = G.energy + "%"; e.classList.toggle("low", G.energy < 25);
   const wv = $("#hud-water"); wv.style.width = G.water + "%"; wv.classList.toggle("low", G.water < 20);
   const hv = $("#hud-hunger"); hv.style.width = G.hunger + "%"; hv.classList.toggle("low", G.hunger < 25);
+  for (const [b, v] of [[e, G.energy], [wv, G.water], [hv, G.hunger]]) b.closest(".energy").classList.toggle("empty", v <= 0.5);
   renderProjects();
 
 }
 
+// A phone: the three bars empty a bit slower (walking by tap and opening pages takes longer than keys and a mouse),
+// and not at all while a full page (shop, perks, jobs, lunch) covers the office.
+function needPace() { return !onPhone() ? 1 : G.modal ? 0 : 0.75; }
 // ================================================================== update
 function update(dt) {
   if (G.state !== "play") return;
@@ -1569,12 +1674,14 @@ function update(dt) {
       if (G.energy >= 100) { G.sitting.recharge = false; if (G.tiredShown || G.energy - dt * 8.5 < 100) { sfx("done"); say("⚡ Fully recharged!"); } checkTired(); saveProgress(); }
     } else {
       G.clock += dt * MIN_PER_SEC;
-      if (!G.sitting && !curseOn("tireless")) G.energy = Math.max(0, G.energy - dt * MIN_PER_SEC * ((G.water <= 0 ? 24 : 12) / 60) * (curseOn("swift") ? 1.6 : 1) * Shop.energyMult() * Prog.energyDrain());
+      if (!G.sitting && !curseOn("tireless")) G.energy = Math.max(0, G.energy - dt * MIN_PER_SEC * ((G.water <= 0 ? 24 : 12) / 60) * (curseOn("swift") ? 1.6 : 1) * Shop.energyMult() * Prog.energyDrain() * Agency.slow("rest") * needPace());
+      if (Agency.auto("rest") && G.energy < 30 && !G.sitting) { G.energy = curseOn("hustle") ? 50 : 100; floatText(p.x, p.y - 260, "Auto-rest"); }      // the last Energy upgrade: it fills itself up
     }
     const maxClients = G.save.day === 1 ? 1 : 2;            // day 1: one at a time; a new one only after you deliver
     if (G.clock >= G.nextSpawn && G.clock < LAST_CLIENT && G.projects.length < maxClients && G.today.clients + G.projects.length < dayGoal(G.save.day)) spawnClient();
     checkLose();
-    G.water = Math.max(0, G.water - dt * MIN_PER_SEC * (24 / 60) * (curseOn("tireless") ? 3 : curseOn("swift") ? 1.6 : 1) * Shop.waterMult() * Prog.waterDrain());
+    G.water = Math.max(0, G.water - dt * MIN_PER_SEC * (24 / 60) * (curseOn("tireless") ? 3 : curseOn("swift") ? 1.6 : 1) * Shop.waterMult() * Prog.waterDrain() * Agency.slow("water") * needPace());
+    if (Agency.auto("water") && G.water < 30) { G.water = 100; floatText(p.x, p.y - 230, "Auto-drink"); }
     if (curseOn("hustle") && G.energy > 50) G.energy = 50;
     if (G.water <= 0 && !G.thirstShown) { G.thirstShown = true; sfx("bad"); say("💧 So thirsty… I'm slowing down"); }
     if (G.energy <= ENERGY_EMPTY && !G.tiredShown) checkTired();
@@ -1591,7 +1698,7 @@ function update(dt) {
   if (it !== G.prompt) {
     G.prompt = it;
     const el = $("#prompt");
-    if (it) { el.hidden = false; el.innerHTML = `<b>E</b><span>${it.label}</span>`; } else el.hidden = true;
+    if (it) { el.hidden = false; el.innerHTML = `<b>E</b><span>${it.label}</span>`; el.classList.toggle("side", !mainStep(it)); } else el.hidden = true;
   }
   G.hudTimer -= dt;
   if (G.hudTimer <= 0) { G.hudTimer = 0.25; updateHUD(); }
@@ -1656,7 +1763,7 @@ function camStep(dt) {
     const m = 40, w = x1 - x0 + 2 * m, h = y1 - y0 + 2 * m;
     const ts = clamp(Math.min(cv.width * 0.5 / w, cv.height * 0.6 / h), baseView.s, baseView.s * 3);
     tgt = { s: ts, ox: cv.width * 0.4 - ((x0 + x1) / 2) * ts, oy: cv.height * 0.5 - ((y0 + y1) / 2) * ts };
-    if (typeof Phone !== "undefined" && Phone.on) tgt = Phone.tourView(marks);          // phone: normal zoom, in the space above the bubble
+    if (typeof Phone !== "undefined" && Phone.on) tgt = Phone.tourView(marks);          // phone: zoomed in on it, with room for the bubble
   }
   const k = 1 - Math.pow(0.002, dt);           // smooth, ~1s to settle
   if (Math.abs(view.s - tgt.s) < 1e-4 && Math.abs(view.ox - tgt.ox) < 0.5 && Math.abs(view.oy - tgt.oy) < 0.5) view = { ...tgt };
@@ -1728,6 +1835,14 @@ function nameTag(x, y, text, hi) {
   ctx.fillStyle = hi === "blue" ? "#2f9be0" : hi === "red" ? "#d8443a" : hi === "vip" ? "#6c3fd1" : hi ? "#ffcf4a" : "rgba(43,34,48,.85)";
   ctx.beginPath(); ctx.roundRect(X - w / 2, Y - 13 * s, w, 26 * s, 8 * s); ctx.fill();
   ctx.fillStyle = hi === "blue" || hi === "red" ? "#ffffff" : hi === "vip" ? "#ffe08a" : hi ? "#2b2230" : "#fff8ef"; ctx.fillText(text, X, Y + 1 * s);
+}
+function signTag(x, y, text) {            // a little shop sign under a thing: brown plate, cream letters
+  const { s, ox, oy } = view;
+  ctx.font = `600 ${20 * s}px 'ClearDigits', 'Pixelify Sans', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = ctx.measureText(text).width + 16 * s, X = ox + x * s, Y = oy + y * s, h = 26 * s;
+  ctx.fillStyle = "#2b2230"; ctx.beginPath(); ctx.roundRect(X - w / 2 - 2 * s, Y - h / 2 - 2 * s, w + 4 * s, h + 4 * s, 7 * s); ctx.fill();
+  ctx.fillStyle = "#7a4f2c"; ctx.beginPath(); ctx.roundRect(X - w / 2, Y - h / 2, w, h, 5 * s); ctx.fill();
+  ctx.fillStyle = "#ffe9b8"; ctx.fillText(text, X, Y + 1 * s);
 }
 function coffeeBar(x, y, v) {
   const { s, ox, oy } = view, w = 70 * s, h = 10 * s, X = ox + x * s - w / 2, Y = oy + y * s;
@@ -1822,7 +1937,8 @@ function render(t) {
     } });
     Agency.drawManager(list, t);
     const CM = G.world.coffeeMachine;
-    list.push({ y: CM.y + 54, draw: () => ctx.drawImage(G.img.coffee, ox + CM.x * s, oy + CM.y * s, G.img.coffee.width * s, G.img.coffee.height * s) });
+    list.push({ y: CM.y + 54, draw: () => ctx.drawImage(G.img.coffee, ox + CM.x * s, oy + CM.y * s, G.img.coffee.width * s, G.img.coffee.height * s),
+      over: () => { if (onPhone() && !(G.tourMarks && G.tourMarks.length)) signTag(CM.x + G.img.coffee.width / 2, CM.y + G.img.coffee.height + 19, "COFFEE"); } });      // small on a phone: a sign under it
     const p = G.player, WB = G.world.whiteboard;
     list.push({ y: WB.base, draw: () => ctx.drawImage(G.img.whiteboard, ox + WB.x * s, oy + WB.y * s, G.img.whiteboard.width * s, G.img.whiteboard.height * s) });
     if (Agency.has("midbag") && G.img.midbag) { const b = BAGS.midbag; list.push({ y: b.box[3], draw: () => {
@@ -2016,13 +2132,33 @@ function drawCurseArrow(t) {          // a faint, flickering, dripping arrow poi
   ctx.restore();
 }
 let tourBuf = null;
+// Can this browser blur a canvas? Safari can't: there the office is drawn tiny and stretched back (that blurs it too), then darkened.
+let tourBlurOK = null, tourTiny = null;
+function canBlur() {
+  if (tourBlurOK === null) {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 9;
+      const x = c.getContext("2d"); x.filter = "blur(2px)"; x.fillStyle = "#fff"; x.fillRect(4, 4, 1, 1);
+      tourBlurOK = x.getImageData(2, 4, 1, 1).data[3] > 0;          // a real blur spreads the dot to its neighbours
+    } catch (e) { tourBlurOK = false; }
+  }
+  return tourBlurOK;
+}
 function drawSpotlight(t) {
   const { s, ox, oy } = view, pad = 6 * s;
   tourBuf = tourBuf || document.createElement("canvas");
   if (tourBuf.width !== cv.width || tourBuf.height !== cv.height) { tourBuf.width = cv.width; tourBuf.height = cv.height; }
   const tx = tourBuf.getContext("2d");
   tx.filter = "none"; tx.clearRect(0, 0, cv.width, cv.height);
-  tx.filter = "blur(5px) brightness(0.3)"; tx.drawImage(cv, 0, 0); tx.filter = "none";
+  if (canBlur()) { tx.filter = "blur(5px) brightness(0.3)"; tx.drawImage(cv, 0, 0); tx.filter = "none"; }
+  else {
+    tourTiny = tourTiny || document.createElement("canvas");
+    const k = 6, w = Math.max(1, Math.ceil(cv.width / k)), h = Math.max(1, Math.ceil(cv.height / k));
+    if (tourTiny.width !== w || tourTiny.height !== h) { tourTiny.width = w; tourTiny.height = h; }
+    const sx = tourTiny.getContext("2d"); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = "high"; sx.drawImage(cv, 0, 0, w, h);
+    tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = "high"; tx.drawImage(tourTiny, 0, 0, w, h, 0, 0, cv.width, cv.height);
+    tx.fillStyle = "rgba(0,0,0,.7)"; tx.fillRect(0, 0, cv.width, cv.height);
+  }
   const grow = ([x0, y0, x1, y1]) => {          // tiny things get a bit of breathing room
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = Math.max(55, (x1 - x0) / 2), hh = Math.max(55, (y1 - y0) / 2);
     return [cx - hw, cy - hh, cx + hw, cy + hh];
@@ -2080,7 +2216,7 @@ cv.addEventListener("click", (e) => Shop.onClick(e));
     return;
   }
   $("#hud-next").onclick = () => $("#hud-me").onclick();
-  $("#hud-me").onclick = () => { if (G.state === "play" && !G.modal && !G.placing && !G.eating) { sfx("pop"); Prog.openRoad(); } };
+  $("#hud-me").onclick = (e) => { if (G.state === "play" && !G.modal && !G.placing && !G.eating) { sfx("pop"); if (onPhone()) (e && e.target && e.target.closest && e.target.closest(".me-store") ? Phone.store() : Phone.stats()); else Prog.openRoad(); } };
   titleScreen();
   window.__G = G;   // handy for debugging in the browser console
 })();

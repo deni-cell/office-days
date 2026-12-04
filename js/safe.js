@@ -138,13 +138,10 @@ const Safe = {
     const body = $(".sf-body"), sv = G.save, s = sv.safe; if (!body) return;
     const track = (key, LV, art, title, small, txt) => {
       const L = s[key], nx = LV[L + 1];
-      const from = Math.max(0, Math.min(L - 1, LV.length - 1 - 5));
-      const st = LV.slice(1).map((m, k) => `<li class="${k < L ? "on" : k === L ? "nx" : ""}"><i>${k < L ? "✓" : k + 1}</i>${txt(m)}</li>`).slice(from, from + 5).join("");
-      const act = !nx ? `<span class="done-tag">✓ Max level</span>` : sv.level < nx.need ? `<span class="need">🔒 Level ${nx.need}</span>`
+      const act = !nx ? "" : sv.level < nx.need ? `<span class="need">🔒 Level ${nx.need}</span>`
         : `<button class="sbuy" data-sf="${key}" ${sv.money < nx.cost ? "disabled" : ""}>${shortMoney(nx.cost)}</button>`;
-      return `<div class="mg2 ${L ? "owned" : ""}"><div class="sv-art">${Shop.icon(art)}</div>
-        <div class="mg2-txt"><b>${title} <small>${small}</small></b><ol class="mg2-steps">${st}</ol></div>
-        <div class="mg2-act"><span class="sf-lv">Level ${L} of ${LV.length - 1}</span>${act}</div></div>`;
+      return UI.lvCard("owned", Shop.icon(art), title, small, L + 1, LV.length,
+        UI.levels("sf:" + key, LV.map((m) => ({ text: txt(m), cost: m.cost, need: m.need })), L + 1, act, { replace: true, fmt: shortMoney }));
     };
     const how = `<div class="sf-how"><b class="sf-how-t">Prints money while you're away</b><div class="sf-steps">
         <div class="sf-step"><span class="sf-si">${Shop.icon("sleep")}</span><b>Close the game</b><small>Sleep, go out, anything</small></div><i class="sf-arr">›</i>
@@ -159,7 +156,7 @@ const Safe = {
         <div class="mp-line"><span class="sf-of"></span><span class="sf-line"></span></div>
         <button class="jbtn collect sf-get"></button>
         <small class="mp-note">🌙 Keeps printing while the game is closed</small></div>
-      ${track("rate", SAFE_RATE, "printer", "Faster printer", `more money every hour`, (m) => `${shortMoney(m.rate)}/h`)}
+      ${track("rate", SAFE_RATE, "printer", "Faster printer", `more money every hour`, (m) => `${shortMoney(m.rate)} an hour`)}
       ${track("cap", SAFE_CAP, "coins", "Bigger tray", `holds more while you're away`, (m) => `Holds ${shortMoney(m.cap)}`)}` + how;
     body.querySelector(".sf-get").onclick = () => Safe.collect();
     body.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => Safe.up(b.dataset.sf));

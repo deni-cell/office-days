@@ -34,15 +34,19 @@ const Fresh = {
 const UI = {
   // one window shell for every big screen: icon + title + subtitle, wallet, close, optional tabs, a scrolling body
   win({ icon = "", pic = null, title, sub = "", theme = "", wallet = true, tabs = null, tab = null, body = "", wide = true, fixed = !!tabs, onTab = null, onClose = null, closable = true, extra = "", live = /(^| )t-(shop|office|agency|jobs|food)( |$)/.test(theme) }) {
+    const toStore = wallet && onPhone() && !/(^| )t-bank( |$)/.test(theme);        // a phone: the money pill in any page takes you to the store (and back)
     const card = showModal(`<div class="wnd ${theme}">
       <header class="win-head"><div class="win-ic">${icon}</div><div class="win-ttl"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div>
-        ${extra}${wallet ? `<div class="win-wallet"><span>💰</span><b>${money(G.save.money)}</b></div>` : ""}${closable ? `<button class="win-x" title="Close (Esc)">✕</button>` : ""}</header>
+        ${extra}${wallet ? `<div class="win-wallet${toStore ? " go" : ""}"><span>${onPhone() ? Shop.icon("coin") : "💰"}</span><b>${money(G.save.money)}</b>${toStore ? `<i class="ww-plus">+</i>` : ""}</div>` : ""}${closable ? `<button class="win-x" title="Close (Esc)">✕</button>` : ""}</header>
       ${tabs ? `<nav class="win-tabs">${tabs.map(([k, ic, l, badge]) => `<button class="wtab ${tab === k ? "on" : ""}" data-t="${k}"><span>${ic}</span>${l}${badge ? `<i class="${typeof badge === "number" ? "nb" : ""}">${badge}</i>` : ""}</button>`).join("")}</nav>` : ""}
       <div class="win-body">${body}</div></div>`);
     G.live = !!live;                    // shops, decor, perks, jobs, lunch: time keeps running while you browse (pause and the road stop it)
     const mc = $("#modal-card"); mc.classList.toggle("wide", !!wide); mc.classList.toggle("fixed", !!fixed); mc.classList.add("winbox");   // fixed: same size on every tab, the body scrolls
     if (pic) { const ic = card.querySelector(".win-ic"); ic.textContent = ""; ic.appendChild(pic); ic.classList.add("pic"); }
+    const dk = onPhone() && !pic && (theme.match(/(?:^| )t-(shop|jobs|agency|office)(?: |$)/) || [])[1];      // a phone: the same pixel picture as the nav button, no emoji
+    if (dk) { const ic = card.querySelector(".win-ic"); ic.innerHTML = Shop.icon(dk); ic.classList.add("dock", dk); }
     const close = () => { UI.close(); if (onClose) onClose(); };
+    if (toStore) card.querySelector(".win-wallet").onclick = () => { sfx("pop"); Phone.toStore(); };
     const x = card.querySelector(".win-x"); if (x) x.onclick = () => { sfx("pop"); close(); };
     if (onTab) card.querySelectorAll(".wtab").forEach((b) => b.onclick = () => { sfx("pop"); onTab(b.dataset.t); });
     UI.onEsc = closable ? close : null;
@@ -52,6 +56,33 @@ const UI = {
   body() { return $("#modal-card .win-body"); },
   // small building blocks
   pill(t, k = "") { return `<i class="pill ${k}">${t}</i>`; },
+  // An upgrade with levels, as one list: a line per level, top to bottom. Yours are ticked, the next one is the bright line with the price in it,
+  // the ones after are grey with what they cost, the last one says MAX. Long ones (the Money Printer) show only what's around your level, and the last.
+  // rows: [{ text, cost, need }], cur: how many you own, act: the buy button (html) for the next one. o.replace: a higher level takes the place of the one before.
+  lvSeen: {},
+  levels(id, rows, cur, act, o = {}) {
+    const n = rows.length, fmt = o.fmt || bigMoney, was = UI.lvSeen[id]; UI.lvSeen[id] = cur;
+    const just = was !== undefined && cur === was + 1 ? cur - 1 : -1;            // you bought this one a moment ago: it pops
+    const mine = o.pick !== undefined ? rows.map((_, i) => i).filter((i) => i < cur) : [cur - 1];      // a list you choose from (the clients): all of yours stay in sight
+    const show = n > 6 ? [...new Set([...mine, cur, cur + 1, n - 1])].filter((i) => i >= 0 && i < n).sort((a, b) => a - b) : rows.map((_, i) => i);
+    let html = "", prev = -1;
+    for (const i of show) {
+      const skip = i - prev - 1;
+      if (skip > 0) html += `<li class="gap">${prev < 0 ? `✓ Level${skip > 1 ? `s 1–${skip}` : " 1"}` : `· · ·  ${skip} more level${skip > 1 ? "s" : ""}`}</li>`;
+      const r = rows[i], own = i < cur, nx = i === cur, last = i === n - 1 && n > 1, lock = !own && G.save.level < (r.need || 0);
+      const max = last && (own || !onPhone()) ? `<em class="max">${own ? "★ MAX" : "MAX"}</em>` : "";
+      const use = own && o.pick !== undefined && i !== o.pick;        // one of yours that isn't the one in use: tap it to switch
+      const tag = own && o.pick !== undefined ? (i === o.pick ? `<em class="now">NOW</em>` : `<em class="use">Use</em>`) : own ? max || (o.replace && i === cur - 1 ? `<em class="now">NOW</em>` : "") : nx ? max + act : max + `<em class="pr">${lock ? (onPhone() ? "Lv " : "🔒 Lv ") + r.need : r.cost ? fmt(r.cost) : ""}</em>`;
+      html += `<li class="${own ? "on" : nx ? "nx" : "far"}${(own && o.replace && i < cur - 1) || use ? " old" : ""}${use ? " pick" : ""}${i === just ? " just" : ""}" ${use ? `data-tier="${i}"` : ""}><i>${own ? "✓" : i + 1}</i><span>${r.text}${nx && r.sub ? `<small>${r.sub}</small>` : ""}</span>${tag}</li>`;
+      prev = i;
+    }
+    return `<ol class="lvls">${html}</ol>`;
+  },
+  // the card around such a list: picture, name, "2/5", then the levels
+  lvCard(cls, art, title, small, n, of, list, extra = "") {
+    return `<div class="mg2 lv ${cls}">${extra}<div class="sv-art">${art}</div><div class="mg2-txt"><b>${title} <small>${small}</small></b></div>
+      ${of > 1 ? `<span class="lv-n ${n >= of ? "max" : ""}">${n >= of ? "★ MAX" : `${n}/${of}`}</span>` : ""}${list}</div>`;
+  },
   pips(n, of) { return `<div class="pips">${Array.from({ length: of }, (_, k) => `<i class="${k < n ? "on" : ""}"></i>`).join("")}</div>`; },
   info(txt, extra = "") { return `<div class="tipbar"><span class="tb-i">i</span><span>${txt}</span>${extra}</div>`; },
 

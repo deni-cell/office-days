@@ -1715,7 +1715,7 @@ body.editing #dock { opacity: 0; }
 @media (max-width: 620px) { .jb-how { flex-direction: column; } .jb-how > span { display: none; } }
 /* the Wolt logo (pixel version) on the dock and the lunch menu */
 .dock-btn.wolt { background: #00c2e8; padding: 0; overflow: visible; }
-.dock-btn.wolt img { width: 53px; max-width: 86%; image-rendering: pixelated; display: block; }
+.dock-btn.wolt img { width: 46px; max-width: 80%; image-rendering: pixelated; display: block; }
 .dock-btn.wolt:hover { background: #22d0f2; }
 .wnd.t-food .win-ic { display: none; }
 .wnd.t-food .win-ttl h2 { line-height: 0; margin-bottom: 6px; }
@@ -1849,14 +1849,14 @@ body.editing #dock { opacity: 0; }
 .dock-btn.wolt.plus { background: #4b3fc9; flex-direction: row; gap: 0; }
 .dock-btn.wolt.plus:hover { background: #5a4ee0; }
 .dock-btn.wolt.plus img { width: 44px; max-width: 70%; }
-.dock-btn.wolt .wplus { font: 900 22px/1 system-ui, sans-serif; color: #ffd23f; margin-left: 1px; margin-top: -10px; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.dock-btn.wolt .wplus { font: 900 22px/1 system-ui, sans-serif; color: #1e1466; margin-left: 1px; margin-top: -10px; text-shadow: 0 2px 0 rgba(255,255,255,.28); }
 .dock-btn.wolt.plus.off { background: #6e6990; }
 .dock-btn.wolt.plus.off .wplus { color: #c9c4dd; }
 .wnd.t-woltp { --th: #4b3fc9; --th-d: #3a2fa8; --th-l: #e4e0ff; }
 .wnd.t-woltp .win-head { background: #4b3fc9; }
 .wnd.t-woltp .win-ttl p { color: #e4e0ff; }
 .wp-logo { display: inline-flex; align-items: flex-start; gap: 2px; }
-.wp-logo b { font: 900 30px/1 system-ui, sans-serif; color: #ffd23f; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.wp-logo b { font: 900 30px/1 system-ui, sans-serif; color: #1e1466; text-shadow: 0 2px 0 rgba(255,255,255,.28); }
 .wp-card { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: 0 3px 0 var(--line); }
 .wp-txt { display: flex; flex-direction: column; gap: 4px; } .wp-txt b { font-size: 19px; } .wp-txt small { font-size: 14px; color: var(--muted); font-weight: 600; line-height: 1.35; }
 .wp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; background: #f1eee9; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px 10px 16px; font-weight: 800; font-size: 17px; }
@@ -2689,3 +2689,46 @@ body.peek-r #projects { opacity: .2; }
 .sf-body .sf-how { margin-top: 14px; margin-bottom: 0; }
 .mp-hero .sf-get { animation: none; }
 .mp-hero .sf-get.full { animation: freshGlow 1.4s ease-in-out infinite; }
+
+/* v164: an upgrade step on one line: what you have now > what the next level gives. The row of clients is one line you slide */
+.mg2-steps.row1 { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 4px; margin: -2px -2px -4px; }
+.mg2-steps.row1::-webkit-scrollbar { display: none; }
+.mg2-steps.row1 li { flex: none; white-space: nowrap; }
+
+/* v168: an upgrade with levels is one list, a line per level (yours ticked, the next one bright with its price, the last one MAX) */
+:where(button) { color: #2b2230; }            /* an iPhone paints button text blue unless told otherwise */
+.mg2.lv { flex-wrap: wrap; row-gap: 12px; }
+.mg2.lv .mg2-txt { flex: 1; }
+.lv-n { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #7b4fd6; background: #efe8ff; border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
+.lv-n.max { color: #7a5200; background: #ffe08a; }
+.lvls { list-style: none; margin: 0; padding: 0; flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lvls li { display: flex; align-items: center; gap: 10px; min-height: 34px; box-sizing: border-box; padding: 4px 12px 4px 6px; border-radius: 11px; font-size: 14px; font-weight: 700; line-height: 1.2; color: #a299a8; background: #f6f2ee; }
+.lvls li > i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; background: #ddd4c8; color: #fff; }
+.lvls li > span { flex: 1; min-width: 0; }
+.lvls li > em { flex: none; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+.lvls li.on { color: #2b2230; background: #e6dcff; } .lvls li.on > i { background: #7b4fd6; }
+.lvls li.on.old { color: #8d829a; background: #f1ecfb; } .lvls li.on.old > i { background: #b9a4ee; }
+.lvls li.nx { color: #2b2230; background: #fff; box-shadow: inset 0 0 0 2px #7b4fd6, 0 3px 0 #d9ccf7; min-height: 48px; padding-right: 7px; margin-bottom: 3px; font-size: 15px; }
+.lvls li.nx > i { background: #ffcf4a; color: #2b2230; }
+.lvls li.nx .sbuy { flex: none; min-width: 96px; } .lvls li.nx .need { flex: none; }
+.lvls em.now { color: #fff; background: #7b4fd6; border-radius: 999px; padding: 4px 9px; }
+.lvls em.max { color: #7a5200; background: #ffe08a; border-radius: 999px; padding: 4px 9px; }
+.lvls em.pr { color: #a299a8; }
+.lvls li.gap { min-height: 0; padding: 1px 0 1px 12px; background: none; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #b3a9ba; }
+.lvls li.just { animation: lvlPop .6s ease-out; }
+.lvls:has(.just) li.nx { animation: lvlIn .35s .25s ease-out both; }
+@keyframes lvlPop { 0% { transform: scale(.96); background: #ffe08a; } 40% { transform: scale(1.03); background: #ffe08a; } 100% { transform: scale(1); } }
+@keyframes lvlIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.lvls li > span small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: #8d829a; }
+.lvls li.pick { cursor: pointer; } .lvls li.pick:active { transform: translateY(1px); }
+.lvls em.use { color: #7b4fd6; background: #fff; box-shadow: inset 0 0 0 2px #b9a4ee; border-radius: 999px; padding: 4px 10px; }
+
+/* v174: out of fuel (all three bars empty) uses the sad card too; restart popup: Back by the title, the two answers side by side */
+.oot2-zero { display: flex; gap: 8px; width: 100%; margin-top: 8px; }
+.oot2-zero span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 4px 8px; background: #15171f; border: 3px solid #0b0c11; border-radius: 12px; font-size: 13px; font-weight: 800; color: #8c95aa; }
+.oot2-zero b { font-family: 'Press Start 2P', monospace; font-size: 16px; color: #e48b94; }
+.wnd.pz3 .win-head > .pz-back { flex: none; padding: 6px 14px; margin-right: 6px; }
+.pz-confirm.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pz-confirm.two .btn { width: 100%; margin: 0; white-space: nowrap; }
+
+.me-plus, .ww-plus, .me-store { display: none; }

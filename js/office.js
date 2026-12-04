@@ -313,6 +313,7 @@ const Office = {
 
   // ---------------------------------------------------------------- the Office window
   open(tab) {
+    if (onPhone()) { if (tab && tab !== "decor") Office.fc = tab; return Shop.open("decor"); }      // a phone: decor lives in the shop, as one tab
     if (tab) Office.tab = tab;
     if (Office.tab === "luxe" || Office.tab === "art") Office.tab = "decor";
     const sv = G.save, t = Office.tab;
@@ -324,7 +325,12 @@ const Office = {
     UI.win({ icon: "🪴", title: "Decor", sub, theme: "t-office", tabs: Fresh.tabs("office", tabs), tab: t, onTab: (k) => Office.open(k),
       extra: canMove ? `<button class="win-move" data-edit="1">✋ Move things</button>` : "" });
     document.querySelectorAll(".win-move").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
-    const body = UI.body(), lv = sv.level;
+    Office.fill(UI.body(), t);
+  },
+  // What's inside the window. The Decor tab of the shop on a phone uses it too, with all = true:
+  // then floors, walls and desks are in the same list, each with its own filter.
+  fill(body, t, all) {
+    const sv = G.save, lv = sv.level;
     const lockOf = (it) => it.road ? (sv.gifts[it.road] ? "" : `🔒 Level ${it.road}`) : lv < (it.lvl || 1) ? `🔒 Level ${it.lvl}` : "";
     const sorter = (k) => {
       const mine = (it) => k === "art" ? (sv.decorBag[it.id] || 0) > 0 || sv.decor.some((o) => o.id === it.id) : Office.owned(k, it.id);
@@ -338,6 +344,16 @@ const Office = {
       el.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(b.dataset.place); });
       el.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
     };
+    const styleCards = (t) => {
+      const isNew = (id) => Fresh.has(`office:${t}:${id}`);
+      return [...STYLES[t]].sort(sorter(t)).map((s) => {
+        const own = Office.owned(t, s.id), on = sv.style[t] === s.id, lock = own ? "" : lockOf(s) || (s.boost ? Boost.useless(s.boost[0]) : ""), c = Prog.cost(s.price || 0);
+        const act = on ? `<span class="done-tag">✓ In use</span>` : own ? `<button class="suse" data-use="${t}:${s.id}">Use</button>`
+          : s.road ? "" : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
+        const peek = own || lock ? "" : `<button class="speek" data-peek="${t}:${s.id}" title="Try it in your office" aria-label="Try it in your office">${Shop.icon("peek")}</button>`;
+        return Shop.card({ img: Office.pic(t, s.id), name: s.name, badge: s.boost, line: s.road && !own ? "<span>🗺️ Road reward</span>" : "", act, peek, locked: !!lock, lockText: lock, cls: "c2fill " + (on ? "owned on " : "") + (s.road && !own ? "gift" : ""), fresh: isNew(s.id) });
+      });
+    };
     if (t === "decor") {
       const isNew = (id) => Fresh.has(`office:art:${id}`);
       const art = [...Office.data.art].sort(sorter("art")).map((a) => {
@@ -345,35 +361,39 @@ const Office = {
         const c = Prog.cost(Office.price(a));               // got one already (even a Road gift)? buy another
         const buy = a.road && !own ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`;
         const act = own ? Shop.duo(buy, a.id, have, "Hang") : buy;
-        return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: own ? Shop.ownTag(own) : a.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, cls: own ? "mine" : a.road ? "gift" : "", fresh: isNew(a.id) });
+        return Shop.card({ img: Office.pic("art", a.id), name: a.name, own, line: own ? Shop.ownTag(own) : a.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, cls: own ? "mine" : a.road ? "gift" : "", fresh: isNew(a.id) });
       });
-      const CATS = [["all", "✨", "All"], ["plants", "🌿", "Plants"], ["furniture", "🛋️", "Furniture"], ["rugs", "🧶", "Rugs"], ["lights", "💡", "Lights"], ["fun", "🎮", "Fun"], ["art", "🖼️", "Wall art"], ["luxe", "💎", "Luxe"], ["mine", "✓", "Owned"]];
-      const fc = Office.fc || "all";
-      body.innerHTML = `<div class="dfilt"><label class="dsearch"><span>🔍</span><input type="search" placeholder="Search decor…" value="${(Office.fq || "").replace(/"/g, "")}"></label>
-          <div class="dchips">${CATS.map(([k, ic, l]) => `<button class="dchip ${k === fc ? "on" : ""}" data-fc="${k}"><span>${ic}</span>${l}</button>`).join("")}</div></div>
+      const CATS = [["all", "✨", "All"], ["plants", "🌿", "Plants"], ["furniture", "🛋️", "Furniture"], ["rugs", "🧶", "Rugs"], ["lights", "💡", "Lights"], ["fun", "🎮", "Fun"], ["art", "🖼️", "Wall art"], ["luxe", "💎", "Luxe"],
+        ...(all ? [["floor", "", "Floors"], ["wall", "", "Walls"], ["desk", "", "Desks"]] : []), ["mine", "✓", "Owned"]];
+      const th = (src) => src ? `<img class="dc-th" src="${src}" alt="">` : "", di = (id) => th(Shop.img[id] && Shop.img[id].src);
+      const CHIPS = !all ? CATS : [["all", "", "All", "#2fb36b"], ["best", Phone.em("star"), "Best bonus", "#e8a317"], ["can", Phone.em("coin"), "Can buy", "#2fb36b"], ["mine", Phone.em("backpack"), "Owned", "#1fa7a0"],
+        ["plants", Phone.em("plant"), "Plants", "#3aa655"], ["furniture", di("armchair"), "Furniture", "#b8763a"], ["rugs", di("roundrug"), "Rugs", "#e0578f"], ["lights", di("lamp"), "Lights", "#f0a01e"], ["fun", Phone.em("pong"), "Fun", "#8a5cf6"],
+        ["art", th(Office.data.art[0] && Office.pic("art", Office.data.art[0].id)), "Wall art", "#3d7be0"], ["luxe", Phone.em("gem"), "Luxe", "#9a6bff"],
+        ["floor", th(Office.pic("floor", STYLES.floor[0].id)), "Floors", "#7a8aa0"], ["wall", th(Office.pic("wall", STYLES.wall[0].id)), "Walls", "#c4705a"], ["desk", Phone.em("monitor"), "Desks", "#5b7be0"]];
+      const fc = Office.fc || "all", ic = (e) => all ? "" : e + " ";            // a phone: words only, no emoji
+      const KIND = { floor: ["Floors", "raise pay"], wall: ["Walls", "bring more clients"], desk: ["Desks", "make work faster"] };
+      body.innerHTML = `<div class="dfilt">${all ? `<div class="dfrow">` : ""}<label class="dsearch">${all ? Shop.icon("search") : "<span>🔍</span>"}<input type="search" placeholder="${all ? "Search…" : "Search decor…"}" value="${(Office.fq || "").replace(/"/g, "")}"></label>${all ? `${sv.decor.length ? `<button class="dmove" data-edit="1" title="Move things" aria-label="Move things">${Shop.icon("edit")}</button>` : ""}</div>` : ""}
+          <div class="dchips">${CHIPS.map(([k, e, l, c]) => `<button class="dchip ${k === fc ? "on" : ""}" data-fc="${k}"${c ? ` style="--cc:${c}"` : ""}>${all ? e : `<span>${e}</span>`}${l}</button>`).join("")}</div></div>
         <p class="dnone" hidden>Nothing here yet. Try another filter.</p>
-        <section class="dsec"><h4>🪴 Decor <small>+1% pay each</small></h4><div class="ds-decor"></div></section>
-        <section class="dsec"><h4>🖼️ Wall art <small>+1% pay each</small></h4><div class="ds-art"><div class="c2-grid of-grid">${art.join("")}</div></div></section>
-        <section class="dsec lux"><h4>💎 Luxe <small>one of each · big bonuses</small></h4><div class="ds-luxe"></div></section>`;
-      const was = Shop.tab; Shop.tab = "decor"; Shop.renderTab(body.querySelector(".ds-decor")); Shop.tab = was;
+        <section class="dsec"><h4>${ic("🪴")}Decoration <small>+1% pay each</small></h4><div class="ds-decor"></div></section>
+        <section class="dsec"><h4>${ic("🖼️")}Wall art <small>+1% pay each</small></h4><div class="ds-art"><div class="c2-grid of-grid">${art.join("")}</div></div></section>
+        <section class="dsec lux"><h4>${ic("💎")}Luxe <small>one of each · big bonuses</small></h4><div class="ds-luxe"></div></section>
+        ${all ? Object.keys(KIND).map((k) => `<section class="dsec" data-k="${k}"><h4>${KIND[k][0]} <small>${KIND[k][1]}</small></h4><div class="c2-grid of-grid">${styleCards(k).join("")}</div></section>`).join("") : ""}`;
+      const centre = (c) => { const row = c && c.parentNode; if (row) row.scrollLeft += c.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - c.offsetWidth) / 2; };     // the filter you picked, in the middle of the row
+      const was = Shop.tab; Shop.tab = "decor"; Office.filling = true; Shop.renderTab(body.querySelector(".ds-decor")); Office.filling = false; Shop.tab = was;
       bind(body.querySelector(".ds-art"));
       Luxe.renderTab(body.querySelector(".ds-luxe"));
+      if (all) { body.querySelectorAll(".dsec[data-k], .dfrow").forEach(bind); for (const k of Object.keys(KIND)) Fresh.seen(`office:${k}:`); centre(body.querySelector(".dchip.on")); }
       Fresh.seen("office:decor:");
       const inp = body.querySelector(".dsearch input");
       inp.oninput = () => { Office.fq = inp.value; Office.filter(body); };
-      body.querySelectorAll("[data-fc]").forEach((b) => b.onclick = () => { sfx("pop"); Office.fc = b.dataset.fc; body.querySelectorAll(".dchip").forEach((c) => c.classList.toggle("on", c === b)); Office.filter(body); });
+      body.querySelectorAll("[data-fc]").forEach((b) => b.onclick = () => { sfx("pop"); Office.fc = b.dataset.fc; body.querySelectorAll(".dchip").forEach((c) => c.classList.toggle("on", c === b)); Office.filter(body); if (all) { centre(b); body.scrollTop = 0; } });
       Office.filter(body);
+      const row = all && body.querySelector(".dchips");            // a phone: the row of filters fades out on the side that has more
+      if (row) { const fade = () => { row.classList.toggle("fl", row.scrollLeft > 4); row.classList.toggle("fr", row.scrollLeft < row.scrollWidth - row.clientWidth - 4); }; row.addEventListener("scroll", fade, { passive: true }); fade(); }
       return;
     }
-    const isNew = (id) => Fresh.has(`office:${t}:${id}`);
-    const cards = [...STYLES[t]].sort(sorter(t)).map((s) => {
-      const own = Office.owned(t, s.id), on = sv.style[t] === s.id, lock = own ? "" : lockOf(s) || (s.boost ? Boost.useless(s.boost[0]) : ""), c = Prog.cost(s.price || 0);
-      const act = on ? `<span class="done-tag">✓ In use</span>` : own ? `<button class="suse" data-use="${t}:${s.id}">Use</button>`
-        : s.road ? "" : `<button class="sbuy" data-buy="${t}:${s.id}" ${sv.money < c ? "disabled" : ""}>${bigMoney(c)}</button>`;
-      const peek = own || lock ? "" : `<button class="speek" data-peek="${t}:${s.id}" title="Try it in your office" aria-label="Try it in your office">${Shop.icon("peek")}</button>`;
-      return Shop.card({ img: Office.pic(t, s.id), name: s.name, badge: s.boost, line: s.road && !own ? "<span>🗺️ Road reward</span>" : "", act, peek, locked: !!lock, lockText: lock, cls: "c2fill " + (on ? "owned on " : "") + (s.road && !own ? "gift" : ""), fresh: isNew(s.id) });
-    });
-    body.innerHTML = `<div class="c2-grid of-grid">${cards.join("")}</div>`;
+    body.innerHTML = `<div class="c2-grid of-grid">${styleCards(t).join("")}</div>`;
     Fresh.show(body); Fresh.seen(`office:${t}:`);
     bind(body);
   },
@@ -384,16 +404,20 @@ const Office = {
   filter(body) {
     const sv = G.save, q = (Office.fq || "").trim().toLowerCase(), fc = Office.fc || "all", info = {};
     const mineD = (id) => (sv.decorBag[id] || 0) > 0 || sv.decor.some((o) => o.id === id);
-    for (const d of Shop.data.decor) info[d.name] = { cat: Office.DECOR_CAT[d.id] || "fun", mine: mineD(d.id) };
+    for (const d of Shop.data.decor) info[d.name] = { cat: Office.DECOR_CAT[d.id] || "fun", mine: mineD(d.id), fx: (DECOR_FX[d.id] || [0, 0])[1] };
     for (const a of Office.data.art) info[a.name] = { cat: "art", mine: mineD(a.id) };
-    for (const L of LUXE) info[L.name] = { cat: "luxe", mine: Luxe.lv(L.id) > 0 };
+    for (const L of LUXE) info[L.name] = { cat: "luxe", mine: Luxe.lv(L.id) > 0, fx: L.v };
     let any = false;
+    const WORD = { plants: "plants", furniture: "furniture", rugs: "rugs", lights: "lights lamps", art: "wall art", luxe: "luxe", floor: "floors", wall: "walls paint", desk: "desks" };
     body.querySelectorAll(".dsec").forEach((sec) => {
       let n = 0;
+      const k = sec.dataset.k, st = k && STYLES[k];              // a floors / walls / desks section (the shop on a phone)
       sec.querySelectorAll(".c2").forEach((c) => {
-        const nm = (c.querySelector(".c2-name") || {}).textContent || "", it = info[nm] || { cat: "fun" };
-        const ok = (fc === "all" || (fc === "mine" ? it.mine : it.cat === fc)) && (!q || nm.toLowerCase().includes(q));
+        const nm = (c.querySelector(".c2-name") || {}).textContent || "", sx = st && st.find((x) => x.name === nm);
+        const it = st ? { cat: k, mine: !!sx && Office.owned(k, sx.id), fx: sx && sx.boost ? sx.boost[1] : 0 } : info[nm] || { cat: "fun" };
+        const ok = (fc === "all" || (fc === "mine" ? it.mine : fc === "best" ? it.fx > 0 : fc === "can" ? !!c.querySelector(".sbuy:not([disabled])") : it.cat === fc)) && (!q || nm.toLowerCase().includes(q) || (onPhone() && (WORD[it.cat] || "").includes(q)));
         c.hidden = !ok; if (ok) n++;
+        c.style.order = fc === "best" ? (c.classList.contains("locked") ? 1 : -Math.round((it.fx || 0) * 1000)) : "";      // Best bonus: the biggest one first
       });
       sec.hidden = !n; if (n) any = true;
     });

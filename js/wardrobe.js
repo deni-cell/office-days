@@ -99,6 +99,7 @@ const Wardrobe = {
   // ---------------------------------------------------------------- Zeko's → Outfits: the dressing room
   render(body) {
     const sv = G.save, who = Wardrobe.who || sv.char, slot = Wardrobe.slot, look = Wardrobe.look(who);
+    const ph = onPhone();
     Wardrobe.who = who;
     const list = Wardrobe.items(slot).filter((it) => it.id !== "none" || !Wardrobe.useless(who, slot, "none"))
       .map((it, i) => [it, i]).sort((a, b) => (a[0].price || 0) - (b[0].price || 0) || a[1] - b[1]).map((x) => x[0]);   // cheapest first
@@ -115,12 +116,18 @@ const Wardrobe = {
       : `<button class="sbuy big" data-wbuy="1" ${sv.money < c ? "disabled" : ""}>Buy & wear · ${bigMoney(c)}</button>`}</div>`;
     const pk = (t) => who === sv.char && t.id && WR_PERK[`${slot}:${t.id}`];
     const foot = (t) => (t.id || null) === (look[slot] || null) ? `<i class="wr-on">✓ On</i>` : !t.id ? `<i class="o3-st def">Own</i>` : tag(t);
-    body.innerHTML = `<div class="o3 wr wr2">
-      <div class="o3-stage ${it && it.price >= 10000 ? "final" : ""}">
+    // a phone: everyone in one row on top, then a bright fitting room (who's in it on the left, what they'd wear on the right)
+    const top = ph
+      ? `<div class="of-faces">${TEAM_ORDER.map((n) => `<button class="of-face ${n === who ? "on" : ""}" data-who="${n}"><img src="${portraitURL(n)}" alt="${n}"></button>`).join("")}</div>
+      <div class="of-show ${it && it.price >= 10000 ? "final" : ""}"><div class="of-mirror"><canvas width="48" height="64" class="o3-model"></canvas></div>
+        <div class="of-info"><small class="of-who">${who} · ${WR_SLOTS.find((x) => x[0] === slot)[2]}</small>${offer}</div></div>`
+      : `<div class="o3-stage ${it && it.price >= 10000 ? "final" : ""}">
         <div class="o3-faces">${TEAM_ORDER.map((n) => `<button class="o3-face ${n === who ? "on" : ""}" data-who="${n}" title="${n}"><img src="${portraitURL(n)}" alt="${n}"></button>`).join("")}</div>
-        <div class="o3-mid"><div class="o3-spot"><canvas width="48" height="64" class="o3-model"></canvas></div><div class="o3-offer">${offer}</div></div></div>
+        <div class="o3-mid"><div class="o3-spot"><canvas width="48" height="64" class="o3-model"></canvas></div><div class="o3-offer">${offer}</div></div></div>`;
+    body.innerHTML = `<div class="o3 wr wr2 ${ph ? "ph3" : ""}">
+      ${top}
       <div class="o3-pick">
-        <div class="wr-slots">${WR_SLOTS.map(([s, ic, l]) => `<button class="wr-slot ${s === slot ? "on" : ""}" data-wslot="${s}">${ic} ${l}</button>`).join("")}</div>
+        <div class="wr-slots">${WR_SLOTS.map(([s, ic, l]) => `<button class="wr-slot ${s === slot ? "on" : ""}" data-wslot="${s}">${ph ? l : `${ic} ${l}`}</button>`).join("")}</div>
         <div class="wr-grid">${tiles.map((t, k) => `<button class="wr-tile ${(t.id || null) === (look[slot] || null) ? "on" : ""} ${(t.id || null) === sel ? "sel" : ""} ${sv.day < t.day && !Wardrobe.owned(slot, t.id) ? "locked" : ""} ${t.id && Wardrobe.owned(slot, t.id) ? "mine" : ""}" data-wsel="${t.id || ""}" title="${t.name}">
           <span class="wr-pic">${!t.id ? `<img class="wr-own" src="${portraitURL(who)}" alt="">` : t.id === "none" ? `<i class="wr-none"></i>` : `<canvas data-k="${k}"></canvas>`}${pk(t) ? `<i class="wr-perk2 pbadge">${Shop.badgeTxt(pk(t))}</i>` : ""}</span>
           ${foot(t)}</button>`).join("")}</div>
@@ -145,10 +152,10 @@ const Wardrobe = {
         if (yy > by1) by1 = yy; if (xx < lx) lx = xx; if (xx > rx) rx = xx; }
       if (by1 < 0) { by1 = 63; lx = 0; rx = 47; }
       const mid = Math.round((lx + rx) / 2), bx0 = Math.max(0, mid - 21), by0 = 0;     // the whole frame height: hats always fit
-      const bw = Math.min(48 - bx0, 42), bh = by1 + 1, cw = bw + 14, ch = bh + 8;
+      const bw = Math.min(48 - bx0, 42), bh = by1 + 1, cw = bw + (ph ? 4 : 14), ch = bh + (ph ? 4 : 8);
       cvs.width = cw; cvs.height = ch;
-      const box = body.querySelector(".o3-mid").getBoundingClientRect(), offH = body.querySelector(".o3-offer").getBoundingClientRect().height;
-      const fit = Math.min((box.width - 8) / cw, (box.height - offH - 24) / ch);
+      const box = body.querySelector(ph ? ".of-mirror" : ".o3-mid").getBoundingClientRect(), offH = ph ? 0 : body.querySelector(".o3-offer").getBoundingClientRect().height;
+      const fit = Math.min((box.width - 8) / cw, (box.height - offH - (ph ? 12 : 24)) / ch);
       const sc = Math.max(2, fit >= 3 ? Math.floor(fit) : Math.floor(fit * 2) / 2);      // as big as the room allows (whole pixels when it can)
       cvs.style.width = cw * sc + "px"; cvs.style.height = ch * sc + "px";
       x.imageSmoothingEnabled = false;
@@ -156,17 +163,18 @@ const Wardrobe = {
       const turn = () => {
         x.clearRect(0, 0, cw, ch);
         // a little round pedestal under the feet
+        if (ph) { x.fillStyle = "rgba(43,34,48,.22)"; x.beginPath(); x.ellipse(cx, bh + 0.5, bw * 0.36, 2, 0, 0, Math.PI * 2); x.fill(); } else {
         x.fillStyle = "#15111b"; x.beginPath(); x.ellipse(cx, bh + 5, pr, 2.6, 0, 0, Math.PI * 2); x.fill();
         x.fillStyle = "#2e2738"; x.fillRect(cx - pr, bh, pr * 2, 5);
         x.fillStyle = "#544a63"; x.beginPath(); x.ellipse(cx, bh, pr, 2.6, 0, 0, Math.PI * 2); x.fill();
         x.fillStyle = "#6c6080"; x.beginPath(); x.ellipse(cx, bh - 0.4, pr - 2, 1.7, 0, 0, Math.PI * 2); x.fill();
-        x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(cx, bh, bw * 0.34, 1.3, 0, 0, Math.PI * 2); x.fill();   // a shadow right under the feet
+        x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(cx, bh, bw * 0.34, 1.3, 0, 0, Math.PI * 2); x.fill(); }   // a shadow right under the feet
         x.drawImage(sheet, bx0, rows[k % 4] * 64 + by0, bw, bh, (cw - bw) / 2, 0, bw, bh); k++;
       };
       clearInterval(Shop.spin); turn(); Shop.spin = setInterval(turn, 900);
     };
     draw();
-    body.querySelectorAll(".o3-face").forEach((b) => b.onclick = () => { sfx("pop"); Wardrobe.who = b.dataset.who; Wardrobe.sel = undefined; Wardrobe.render(body); });
+    body.querySelectorAll("[data-who]").forEach((b) => b.onclick = () => { sfx("pop"); Wardrobe.who = b.dataset.who; Wardrobe.sel = undefined; Wardrobe.render(body); });
     body.querySelectorAll("[data-wslot]").forEach((b) => b.onclick = () => { sfx("pop"); Wardrobe.slot = b.dataset.wslot; Wardrobe.sel = undefined; Wardrobe.render(body); });
     body.querySelectorAll(".wr-tile").forEach((b) => b.onclick = () => {          // a card only tries it on; "Wear it" puts it on
       const id = b.dataset.wsel || null; sfx("pop"); Wardrobe.sel = id; Wardrobe.render(body);

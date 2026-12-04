@@ -31,6 +31,14 @@ const PERKS = {
   vipmag:   { icon: "🧲", name: "VIP Magnet",     desc: "VIP clients show up twice as often.", min: 3 },
 };
 
+// a phone: every perk has a pixel picture on a coloured square (no emoji)
+const PERK_PIC = { rush: ["j_quick", "#f0a01e"], whale: ["crown", "#3d7be0"], jackpot: ["slot", "#8a5cf6"], cheque: ["cheque", "#2fb36b"], interest: ["safe", "#2fb36b"], night: ["sleep", "#5b7be0"],
+  espresso: ["s_coffee", "#c98a4b"], nap: ["sleep", "#5b7be0"], talker: ["chat", "#3d7be0"], tips: ["coins", "#f0a01e"], vibes: ["alarm", "#e0578f"], stamina: ["battery", "#1fa7a0"], steady: ["s_focus", "#3d7be0"],
+  lucky: ["i_lucky", "#8a5cf6"], camel: ["i_jug", "#3d7be0"], stomach: ["i_burgers", "#f0a01e"], feet: ["shoe", "#1fa7a0"], learner: ["i_course", "#8a5cf6"], team: ["people", "#3d7be0"], haggler: ["shop", "#2fb36b"],
+  early: ["sun", "#f08a24"], overachiever: ["jobs", "#3d7be0"], vipmag: ["magnet", "#e8a317"] };
+const perkIc = (id) => { const p = PERK_PIC[id]; return onPhone() && p && Shop.ICONS[p[0]] ? icTile(p[0], p[1]) : PERKS[id].icon; };
+const perkText = (id) => onPhone() ? PERKS[id].desc.replace(/(×\d+|\+?\d+%|\+\d+|1 in 10|twice as often|twice as fast|One extra)/g, "<i>$1</i>") : PERKS[id].desc;     // the number is the point: it gets the colour
+
 // ================================================================== the Agency Road: a reward at every level
 // gift: things for the office you get for free at that level (floor / wall / desk styles, wall art). See office.js
 const ROAD = [
@@ -73,11 +81,11 @@ const QUESTS = [
   { ev: "happy",   n: [1, 2],   text: "Deliver {n} with their ☕ over half", xp: 60, cash: 30 },
   { ev: "topup",   n: [1, 2],   text: "Top up a client's coffee {n}×",    xp: 35, cash: 15 },
   { ev: "help",    n: [2, 3],   text: "Help {n} different teammates",     xp: 50, cash: 20, needs: () => G.save.day >= 2 },
-  { ev: "coffee",  n: [2],      text: "Drink {n} coffees",                xp: 30, cash: 10 },
-  { ev: "water",   n: [2, 3],   text: "Drink water {n}×",                 xp: 30, cash: 10 },
+  { ev: "coffee",  n: [2],      text: "Drink {n} coffees",                xp: 30, cash: 10, needs: () => !Agency.auto("rest") },
+  { ev: "water",   n: [2, 3],   text: "Drink water {n}×",                 xp: 30, cash: 10, needs: () => !Agency.auto("water") },
   { ev: "pong",    n: [1],      text: "Play a game of ping pong",         xp: 40, cash: 15 },
   { ev: "pet",     n: [2],      text: "Pet Nona {n}×",                    xp: 30, cash: 10, needs: () => !!G.cat },
-  { ev: "lunch",   n: [1],      text: "Eat lunch with the team",          xp: 40, cash: 15, needs: () => Shop.unlocked() },
+  { ev: "lunch",   n: [1],      text: "Eat lunch with the team",          xp: 40, cash: 15, needs: () => Shop.unlocked() && !Agency.auto("food") },
   { ev: "earn",    n: [0],      text: "Earn ${n} today",                  xp: 60, cash: 0, max: true },
   { ev: "buy",     n: [1],      text: "Buy something at Zeko's",          xp: 30, cash: 10, needs: () => Shop.unlocked() },
   { ev: "vip",     n: [1],      text: "Deliver to a 👑 VIP",              xp: 80, cash: 40, needs: () => Prog.unlocked("vip") },
@@ -88,11 +96,11 @@ const QUEST_ICON = { task3: "⭐", deliver: "📦", happy: "☕", topup: "🫖",
 
 const Prog = {
   myPerks() { const sv = G.save; sv.perks = sv.perks || {}; return Object.keys(sv.perks).filter((id) => sv.perks[id] && PERKS[id]); },
-  perkBtn(k = "") { return `<button class="rm-perkbtn ${k}" title="Your perk cards">🃏 My perks <i>${Prog.myPerks().length}</i></button>`; },
+  perkBtn(k = "") { return `<button class="rm-perkbtn ${k}" title="Your perk cards">${onPhone() ? "" : "🃏 "}My perks <i>${Prog.myPerks().length}</i></button>`; },
   perksPop() {
     const own = Prog.myPerks();
-    return `<div class="rm-perks" hidden><div class="rm-perks-box"><div class="rm-perks-h"><b>🃏 My perks</b><span>Yours for good. You pick a new one at every level-up.</span><button class="rm-perks-x" title="Close">✕</button></div>
-        <div class="road-perks">${own.length ? own.map((id) => `<div class="rp"><span>${PERKS[id].icon}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></div>`).join("") : `<p class="empty-note">No perks yet. Level up to pick your first one.</p>`}</div></div></div>`;
+    return `<div class="rm-perks" hidden><div class="rm-perks-box"><div class="rm-perks-h"><b>${onPhone() ? "" : "🃏 "}My perks</b><span>Yours for good. You pick a new one at every level-up.</span><button class="rm-perks-x" title="Close">✕</button></div>
+        <div class="road-perks">${own.length ? own.map((id) => `<div class="rp"><span>${perkIc(id)}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></div>`).join("") : `<p class="empty-note">No perks yet. Level up to pick your first one.</p>`}</div></div></div>`;
   },
   wirePerks(root) {                    // the My perks pill opens the card list on top; ✕, a click outside or Esc closes it
     const pp = root.querySelector(".rm-perks"), btn = root.querySelector(".rm-perkbtn"); if (!pp || !btn) return;
@@ -116,6 +124,7 @@ const Prog = {
   has(id) { return !!(G.save && G.save.perks && G.save.perks[id]); },
   levelOf(key) { return ROAD.findIndex((r) => r && r.unlock === key); },
   unlocked(key) { const L = Prog.levelOf(key); return L > 0 && G.save.level >= L; },
+  MAX_LEVEL: 100,
   need(L) { return 250 + 200 * (L - 1); },
   levelPay(L = G.save.level) { return 1 + LEVEL_PAY * (L - 1); },
 
@@ -124,7 +133,7 @@ const Prog = {
     const sv = G.save; if (!sv || n <= 0) return 0;
     const got = Math.round(n * (Prog.has("learner") ? 1.2 : 1) * Boost.mult("xp"));
     sv.xp += got; if (G.today) G.today.xp = (G.today.xp || 0) + got;
-    while (sv.xp >= Prog.need(sv.level)) { sv.xp -= Prog.need(sv.level); sv.level++; Prog.queue.push(sv.level); }
+    while (sv.level < Prog.MAX_LEVEL && sv.xp >= Prog.need(sv.level)) { sv.xp -= Prog.need(sv.level); sv.level++; Prog.queue.push(sv.level); }
     if (!quiet && G.player && G.state === "play") floatText(G.player.x + 40, G.player.y - 250, `+${got} XP`, "#c9a7ff");
     Prog.renderHUD();
     return got;
@@ -163,7 +172,7 @@ const Prog = {
         ${giftRows}
         <div class="lv-reward"><span class="lr-ic">${r.icon}</span><div><b>${r.name}</b><small>${r.desc}</small></div></div>
       </div>
-      <div class="actions" style="justify-content:center"><button class="btn green big">${sv.picks > 0 && Prog.perkChoices().length ? "Continue ▶" : "Nice!"}</button></div></div>`);
+      <div class="actions" style="justify-content:center"><button class="btn green big">${sv.picks > 0 && Prog.perkChoices().length ? "Continue ▶︎" : "Nice!"}</button></div></div>`);
     card.querySelectorAll("[data-use]").forEach((u) => u.onclick = () => {     // put the new floor / paint / desks on right away: the office changes behind the card
       const [k, id] = u.dataset.use.split(":"); G.save.style[k] = id; saveProgress(); Office.apply(); sfx("ok"); u.outerHTML = `<span class="done-tag">✓ In use</span>`;
     });
@@ -172,15 +181,20 @@ const Prog = {
     card.querySelector(".actions button").onclick = () => { sfx("pop"); $("#modal-card").classList.remove("glowbox"); closeModal(); Prog.picking = false; };
   },
   perkChoices() { return Object.keys(PERKS).filter((id) => !PERKS[id].old && !Prog.has(id) && (!PERKS[id].min || G.save.level >= PERKS[id].min)); },
+  perkScore(id) {                      // how much a perk is worth: money on every client first, then money now and then, then comfort
+    if (id === "night") return typeof Safe !== "undefined" && Safe.on() ? 75 : 12;        // only worth it with a Money Printer
+    return { talker: 100, jackpot: 95, rush: 90, cheque: 85, learner: 80, interest: 70, whale: 65, vibes: 60, early: 55, vipmag: 50, overachiever: 45, stamina: 40, lucky: 38,
+      tips: 30, haggler: 28, feet: 25, camel: 20, stomach: 20, espresso: 18, nap: 15, steady: 15, team: 10 }[id] || 0;
+  },
   pickPerk(rerolled) {
     const sv = G.save, pool = Prog.perkChoices();
     if (!pool.length) { sv.picks = 0; sv.money += 250; toast("🃏 You own every perk! +$250 instead."); saveProgress(); return; }
     Prog.picking = true;
-    const three = shuffle(pool).slice(0, 3);
+    const three = shuffle(pool).slice(0, 3), rec = [...three].sort((a, b) => Prog.perkScore(b) - Prog.perkScore(a))[0];
     const canReroll = Prog.unlocked("reroll") && !rerolled && pool.length > 3;
-    const card = showModal(`<div class="perkpick"><h3>🃏 Choose a perk</h3><p class="soft">Pick 1 of these 3. It's yours for good.${sv.picks > 1 ? ` (${sv.picks} picks left)` : ""}</p>
-      <div class="perks">${three.map((id) => `<button class="perk" data-p="${id}"><span class="pk-ic">${PERKS[id].icon}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small><em>Choose</em></button>`).join("")}</div>
-      ${canReroll ? `<div class="actions" style="justify-content:center"><button class="btn secondary" id="pk-roll">🎲 Reroll</button></div>` : ""}</div>`);
+    const card = showModal(`<div class="perkpick"><h3>${onPhone() ? "" : "🃏 "}Choose a perk</h3><p class="soft">Pick 1 of these 3. It's yours for good.${sv.picks > 1 ? ` (${sv.picks} picks left)` : ""}</p>
+      <div class="perks">${three.map((id) => `<button class="perk${id === rec ? " rec" : ""}" data-p="${id}"${onPhone() && PERK_PIC[id] ? ` style="--pc:${PERK_PIC[id][1]}"` : ""}>${id === rec ? `<i class="pk-rec">RECOMMENDED</i>` : ""}<span class="pk-ic">${perkIc(id)}</span><b>${PERKS[id].name}</b><small>${perkText(id)}</small><em>Choose</em></button>`).join("")}</div>
+      ${canReroll ? `<div class="actions" style="justify-content:center"><button class="btn secondary" id="pk-roll">${onPhone() ? "" : "🎲 "}Reroll</button></div>` : ""}</div>`);
     card.querySelectorAll(".perk").forEach((b) => b.onclick = () => {
       sv.perks[b.dataset.p] = true; sv.picks--; sfx("done"); closeModal(); Prog.picking = false; saveProgress(); Shop.renderDock();
       note(`${PERKS[b.dataset.p].icon} <b>${PERKS[b.dataset.p].name}</b> unlocked!`);
@@ -282,14 +296,15 @@ const Prog = {
     q.claimed = true; G.save.money += Prog.qCash(q); sfx("coin"); Prog.addXP(q.xp, true);
     if (t.quests.every((x) => x.done && x.claimed !== false) && !t.allQuests) {
       t.allQuests = true; t.dayChest = false;
-      setTimeout(() => { sfx("done"); note("🎉 <b>All of today's goals done!</b> Your daily chest is ready in 📋 Jobs."); }, 700);
+      setTimeout(() => { if (G.state !== "play") return; sfx("done"); note("🎉 <b>All of today's goals done!</b> Your daily chest is ready in 📋 Jobs."); }, 700);
     }
     updateHUD(); saveProgress(); Shop.renderDock();
   },
-  claimLeft() {                         // the day is over: anything you forgot to claim is paid out, never lost
-    const t = G.today; if (!t || !t.quests) return;
-    t.quests.forEach((q, i) => { if (Prog.claimable(q)) Prog.claimQuest(i); });
-    if (t.allQuests && t.dayChest === false) { t.dayChest = true; Prog.addXP(100, true); }      // the chest you never opened: at least the XP
+  claimLeft() {                         // the day is over: anything you forgot to claim is paid out, never lost. Returns what was paid, for the day-end screen
+    const t = G.today, out = { n: 0, cash: 0, xp: 0, chest: false }; if (!t || !t.quests) return out;
+    t.quests.forEach((q, i) => { if (Prog.claimable(q)) { out.n++; out.cash += Prog.qCash(q); out.xp += q.xp; Prog.claimQuest(i); } });
+    if (t.allQuests && t.dayChest === false) { t.dayChest = true; Prog.addXP(100, true); out.chest = true; }      // the goals chest you never opened: it opens with the day's chests
+    return out;
   },
   dayChestReady() { const t = G.today; return !!t && !!t.allQuests && t.dayChest === false; },
 
@@ -338,9 +353,11 @@ const Prog = {
     const need = Prog.need(sv.level), face = $("#hud-face"), src = G.img[sv.char] ? portraitURL(sv.char) : "";
     $("#hud-lv").textContent = sv.level;
     $("#hud-ring").style.setProperty("--p", Math.min(100, sv.xp / need * 100) + "%");
+    $("#hud-me").style.setProperty("--xp", Math.min(100, sv.xp / need * 100) + "%");
     if (src && face.getAttribute("src") !== src) face.src = src;
     $("#hud-rank").textContent = rankOf(sv.level);
-    $("#hud-xptxt").textContent = `${sv.xp}/${need} XP`;
+    const xt = onPhone() ? `<b>${Math.min(100, Math.floor(sv.xp / need * 100))}%</b><i>${sv.xp}/${need} XP</i>` : `${sv.xp}/${need} XP`;
+    if (Prog.xpHtml !== xt) { Prog.xpHtml = xt; $("#hud-xptxt").innerHTML = xt; }
     const nx = ROAD[sv.level + 1];
     const ng = nx && Office.data ? Office.gifts(sv.level + 1)[0] : null, nh = !nx ? "" : ng ? `Next: <img src="${Office.pic(ng[0], ng[1])}" alt=""> ${Office.def(ng[0], ng[1]).name}` : `Next: ${nx.icon} ${nx.name}`;
     if (Prog.nextHtml !== nh) { Prog.nextHtml = nh; $("#hud-next").innerHTML = nh; }       // the thing you're working towards, always in sight
@@ -392,9 +409,9 @@ const Prog = {
         <div class="rm-tip" hidden></div>
       </div></div>
       <header class="rm-top"><button class="rm-back" title="Back (Esc)">◀ Back</button><h2>Agency Road</h2><span class="rm-gap"></span>
-        ${Prog.perkBtn()}</header>
+        ${onPhone() ? "" : Prog.perkBtn()}</header>
       ${Prog.perksPop()}
-      <button class="rm-find" title="Back to where you are">📍</button>`;
+      ${onPhone() ? "" : `<button class="rm-find" title="Back to where you are">📍</button>`}`;
     document.body.appendChild(ov); G.modal = true; G.keys = {}; UI.onEsc = () => Prog.closeRoad();
     const map = ov.querySelector(".rm-map"), sc = ov.querySelector(".rm-scroll"), tip = ov.querySelector(".rm-tip");
     const here = map.querySelector(".rm-stop.now");
@@ -425,7 +442,7 @@ const Prog = {
     map.onclick = () => { if (moved > 6) return; tip.hidden = true; map.querySelectorAll(".rm-stop.sel").forEach((b) => b.classList.remove("sel")); };
     ov.querySelector(".rm-back").onclick = () => { sfx("pop"); Prog.closeRoad(); };
     Prog.wirePerks(ov);
-    ov.querySelector(".rm-find").onclick = () => { sfx("pop"); center(true); };
+    const fnd = ov.querySelector(".rm-find"); if (fnd) fnd.onclick = () => { sfx("pop"); center(true); };
     center(false); requestAnimationFrame(() => center(false));
   },
 
@@ -438,7 +455,7 @@ const Prog = {
     return { g, xp: { S: 120, A: 70, B: 35, C: 10, D: 0 }[g], word: { S: "Superb!", A: "Great day", B: "Good day", C: "Okay day", D: "Rough day" }[g] };
   },
   chests() { return Prog.unlocked("chest3") ? 2 : Prog.unlocked("chest") ? 1 : 0; },
-  async openChests(n, host) { for (let i = 0; i < n; i++) await Prog.openChest(i, n, host, "Reward chest"); },
+  async openChests(n, host, goals) { for (let i = 0; i < n; i++) await Prog.openChest(i, n, host, goals && i === n - 1 ? "Goals chest" : "Reward chest"); },
   rollLoot() {
     const better = Prog.unlocked("chest2"), r = Math.random(), sv = G.save, day = sv.day;
     const w = better ? [0.45, 0.33, 0.16] : [0.55, 0.3, 0.12];
@@ -462,7 +479,7 @@ const Prog = {
   // the loot as a pixel picture (see tools/build_chest.py); decor prizes already come as their own picture
   lootPic(icon) {
     const k = { "💵": "coins", "💰": "bag", "💎": "gem", "⭐": "star", "🃏": "card" }[icon];
-    return k ? `<img src="assets/ui/loot_${k}.png?v=1" alt="">` : icon;
+    return k ? `<img src="assets/ui/${onPhone() && (k === "coins" || k === "bag") ? "coin3" : "loot_" + k}.png?v=1" alt="">` : icon;
   },
   openChest(i, n, host, title = "Reward chest") {
     return new Promise((resolve) => {

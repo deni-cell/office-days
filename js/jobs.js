@@ -162,13 +162,14 @@ const Jobs = {
     UI.win({ icon: "📋", title: "Jobs", theme: "t-jobs", tab: Jobs.tab,
       sub: { quests: "Small goals for today. Finish them all to open the daily chest.", weekly: "Bigger goals for this week. Finish them all for a chest.",
         contracts: "The team works on these while you're away.", safe: "Earns money even when the game is closed. Come back and collect it." }[Jobs.tab],
-      tabs: [["quests", "⭐", "Today", (Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0)) || `${qd}/${qs.length}`], ["contracts", "📦", "Team jobs", rdy || (Jobs.idle() ? "!" : "")]],
+      tabs: [["quests", "⭐", "Today", (Jobs.toClaim() + (Prog.dayChestReady() ? 1 : 0)) || (onPhone() ? "" : `${qd}/${qs.length}`)], ["contracts", "📦", "Team jobs", rdy || (Jobs.idle() ? "!" : "")]],
       body: `<div class="jb-body"></div>`, onTab: (k) => Jobs.open(k), onClose: () => clearInterval(Jobs.timer) });
     Jobs.render();
     clearInterval(Jobs.timer);
     if (Jobs.tab === "contracts") Jobs.timer = setInterval(() => { if (!$(".jb-body")) return clearInterval(Jobs.timer); Jobs.tick(); }, 1000);
     if (Jobs.tab === "safe") Jobs.timer = setInterval(() => { if (!$(".sf-body")) return clearInterval(Jobs.timer); Safe.sync(); Safe.paintHero(); }, 1000);
   },
+  fillLeft(a) { const o = { got: 0, ready: 1, "": 2 }; return a.sort((x, y) => o[x] - o[y]); },
   render() {
     const body = $(".jb-body"), sv = G.save; if (!body) return;
     if (Jobs.tab === "quests") {
@@ -176,7 +177,7 @@ const Jobs = {
       const ready = Prog.dayChestReady(), opened = t.dayChest === true;
       const cards = qs.map((q, i) => ({ q, i, html: Jobs.card(q, { icon: QUEST_ICON[q.ev] || "•", xp: q.xp, cash: Prog.qCash(q), claim: `data-qclaim="${i}"` }) }));
       body.innerHTML = Jobs.head({ title: "Today's goals", sub: ready ? "All done! Open your chest" : opened ? "Chest opened. New goals tomorrow" : `${got} of ${qs.length} done`,
-          pips: qs.map((q) => Prog.claimable(q) ? "ready" : q.done ? "got" : ""), chest: ready ? "ready" : opened ? "got" : "", chestKey: "data-dchest" }) +
+          pips: Jobs.fillLeft(qs.map((q) => Prog.claimable(q) ? "ready" : q.done ? "got" : "")), chest: ready ? "ready" : opened ? "got" : "", chestKey: "data-dchest" }) +
         Jobs.claimAll(qs.filter((q) => Prog.claimable(q)).map((q) => [q.xp, Prog.qCash(q)]), "data-qall") +
         `<div class="jx-list">${Jobs.sorted(cards).join("")}</div>`;
       Jobs.bindClaims(body, "[data-qclaim]", (b) => Prog.claimQuest(+b.dataset.qclaim), "quests");
@@ -190,7 +191,7 @@ const Jobs = {
       const got = wk.goals.filter((q) => q.done).length;
       const cards = wk.goals.map((q, i) => ({ q, i, html: Jobs.card(q, { icon: q.icon, xp: q.xp, cash: q.cash, claim: `data-wclaim="${i}"` }) }));
       body.innerHTML = Jobs.head({ title: `Week ${wk.week}`, sub: ready ? "All done! Open your chest" : wk.chest ? "Chest opened. New goals next week" : `${got} of ${wk.goals.length} done · ${left} day${left === 1 ? "" : "s"} left`,
-          pips: wk.goals.map((q) => Prog.claimable(q) ? "ready" : q.done ? "got" : ""), chest: ready ? "ready" : wk.chest ? "got" : "", chestKey: "data-wchest", week: true }) +
+          pips: Jobs.fillLeft(wk.goals.map((q) => Prog.claimable(q) ? "ready" : q.done ? "got" : "")), chest: ready ? "ready" : wk.chest ? "got" : "", chestKey: "data-wchest", week: true }) +
         Jobs.claimAll(wk.goals.filter((q) => Prog.claimable(q)).map((q) => [q.xp, q.cash]), "data-wall") +
         `<div class="jx-list">${Jobs.sorted(cards).join("")}</div>`;
       Jobs.bindClaims(body, "[data-wclaim]", (x) => Weekly.claim(+x.dataset.wclaim), "weekly");
@@ -213,12 +214,31 @@ const Jobs = {
       const pct = !j ? 0 : Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100);
       const line = st === "idle" ? `⏱️ ${c.mins >= 60 ? c.mins / 60 + "h" : c.mins + "m"} · ⭐ ${c.xp} XP` : st === "run" ? `👤 ${j.lead} is on it` : `✅ ${j.lead} finished it`;
       const top = best && best.id === c.id;
-      const act = st === "idle" ? `<button class="jbtn start ${top ? "go" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? "▶ Start" : "Team busy"}</button>`
+      const act = st === "idle" ? `<button class="jbtn start ${top ? "go" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? "▶︎ Start" : "Team busy"}</button>`
         : st === "run" ? `<div class="jr2-run"><span class="sl-left">${Jobs.fmt(j.end - now)}</span><div class="sl-bar"><i style="width:${pct}%"></i></div></div>`
         : `<button class="jbtn collect" data-collect="${i}">💰 Collect</button>`;
       return `<div class="jrow2 ${st} ${top ? "best" : ""}" ${st === "run" ? `data-i="${i}"` : ""}>${top ? `<span class="jr2-best">⭐ Best pick</span>` : ""}<span class="jr2-ic">${c.icon}</span>
         <div class="jr2-main"><b>${c.name}</b><small>${line}</small></div><span class="jr2-pay">${money(j ? j.pay : Jobs.pay(c))}</span><div class="jr2-act">${act}</div></div>`;
     };
+    if (onPhone()) {                     // a phone: the same blue header and white cards as Today
+      const left = slots - sv.jobs.length, ready = sv.jobs.filter((j) => now >= j.end).length;
+      const PIC = { quick: "j_quick", std: "j_std", big: "agency", night: "sleep" }, COL = { quick: "#ffb02e", std: "#c98a4b", big: "#8a5cf6", night: "#5b7be0" };
+      const row = (c) => {
+        const i = sv.jobs.findIndex((j) => j.id === c.id), j = sv.jobs[i], st = !j ? "idle" : now >= j.end ? "done" : "run";
+        const pct = !j ? 0 : Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100), top = best && best.id === c.id;
+        const mid = st === "idle" ? `<div class="tj-meta"><span class="jx-rw cash">+${money(Jobs.pay(c))}</span><span class="jx-rw xp">+${c.xp} XP</span></div>`
+          : st === "run" ? `<div class="jx-bar"><i style="width:${pct}%"></i><em class="sl-left">${Jobs.fmt(j.end - now)}</em></div>`
+          : `<small class="jx-got">${j.lead} finished it</small>`;
+        const end = st === "idle" ? `<button class="tj-go ${top ? "best" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? "Start" : "Busy"}</button><small class="tj-time">takes ${c.mins >= 60 ? c.mins / 60 + " h" : c.mins + " min"}</small>`
+          : st === "run" ? `<span class="jx-rw cash">${money(j.pay)}</span>` : `<button class="jx-claim" data-collect="${i}">Collect ${money(j.pay)}</button>`;
+        return `<div class="jx tj ${st === "done" ? "claim" : st} ${top ? "best" : ""}" style="--qc:${COL[c.id] || "#9fb4c8"}" ${st === "run" ? `data-i="${i}"` : ""}>${top ? `<span class="tj-best">Best pick</span>` : ""}
+          <div class="jx-ic">${Shop.ICONS[PIC[c.id]] ? Shop.icon(PIC[c.id]) : c.icon}</div><div class="jx-main"><b>${c.name}</b>${mid}</div><div class="jx-end">${end}</div></div>`;
+      };
+      body.innerHTML = `<div class="jx-head tj"><div class="jx-hl"><b>Team jobs</b><span>${ready ? "Done! Collect your money" : left ? "Start one, come back later, collect" : "The team is busy. Come back later"}</span>
+          <div class="jx-pips">${Array.from({ length: slots }, (_, i) => `<i class="${!sv.jobs[i] ? "" : now >= sv.jobs[i].end ? "ready" : "got"}"></i>`).join("")}</div></div>
+        <div class="tj-free ${left ? "on" : ""}"><b>${left}<i>/${slots}</i></b><small>${left ? "Free" : "Busy"}</small></div></div>
+        <div class="jx-list">${CONTRACTS.map(row).join("")}</div>`;
+    } else
     body.innerHTML = `<div class="jc-line"><span>Free. Start one, come back later, collect.</span><b>👥 ${slots - sv.jobs.length} of ${slots} free</b></div>
       <div class="jlist">${CONTRACTS.map(card).join("")}</div>`;
     body.querySelectorAll("[data-start]").forEach((b) => b.onclick = () => Jobs.start(b.dataset.start));
@@ -243,7 +263,7 @@ const Jobs = {
   head({ title, sub, pips, chest, chestKey, week }) {
     return `<div class="jx-head ${week ? "wk" : ""}"><div class="jx-hl"><b>${title}</b><span>${sub}</span>
         <div class="jx-pips">${pips.map((p) => `<i class="${p}"></i>`).join("")}</div></div>
-      <button class="jx-chest ${chest}" ${chest === "ready" ? `${chestKey}="1"` : "disabled"}><span>${chest === "got" ? "📭" : "🎁"}</span><small>${chest === "ready" ? "Open!" : chest === "got" ? "Opened" : "Locked"}</small></button></div>`;
+      <button class="jx-chest ${chest}" ${chest === "ready" ? `${chestKey}="1"` : "disabled"}><span>${onPhone() ? `<img src="assets/ui/chest_${chest === "got" ? "open" : "closed"}.png?v=1" alt="">` : chest === "got" ? "📭" : "🎁"}</span><small>${chest === "ready" ? "Open!" : chest === "got" ? "Opened" : "Locked"}</small></button></div>`;
   },
   claimAll(list, key) {
     if (list.length < 2) return "";
@@ -267,11 +287,11 @@ const Jobs = {
   },
   tick() {                                             // once a second while the window is open
     const sv = G.save, now = Date.now(); let flip = false;
-    document.querySelectorAll(".jrow2.run").forEach((el) => {
+    document.querySelectorAll(".jrow2.run, .jx.tj.run").forEach((el) => {
       const j = sv.jobs[+el.dataset.i]; if (!j) return;
       if (now >= j.end) { flip = true; return; }
       el.querySelector(".sl-left").textContent = Jobs.fmt(j.end - now);
-      el.querySelector(".sl-bar i").style.width = Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100) + "%";
+      el.querySelector(".sl-bar i, .jx-bar i").style.width = Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100) + "%";
     });
     if (flip) { sfx("done"); Jobs.render(); Shop.renderDock(); }
   },
