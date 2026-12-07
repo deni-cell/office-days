@@ -4,7 +4,7 @@
 
 const MG = {};
 // how hard today is: 0 (days 1-4, as easy as ever), 1 (5-9), 2 (10-15), 3 (16+)
-function mgHard() { const d = (G.save && G.save.day) || 1; return d >= 16 ? 3 : d >= 10 ? 2 : d >= 5 ? 1 : 0; }
+function mgHard() { const d = G.save ? curDay() : 1; return d >= 16 ? 3 : d >= 10 ? 2 : d >= 5 ? 1 : 0; }
 
 // ------------------------------------------------------------------ shared frame (header, timer, hint)
 function mgFrame(game, ctx, { ins, seconds }) {
@@ -115,7 +115,7 @@ const BRIEF = {
   post: { normal: "Time to post for {biz}! Their vibe is <b>{mood}</b> and their followers are <b>{aud}</b>.", hashtags: "Let's pick the right hashtags for {biz}!" },
 };
 function pickVariant(game) {
-  const day = (G.save && G.save.day) || 1;
+  const day = G.save ? curDay() : 1;
   let pool = VARIANTS[game].filter(([, d]) => day >= d);
   if (pool.some(([, d]) => d > 1)) pool = pool.filter(([v]) => v !== LAST_VARIANT[game]);   // once a newer one is open, mix it up
   let r = Math.random() * pool.reduce((t, [, , w]) => t + w, 0), v = pool[pool.length - 1][0];
@@ -924,56 +924,123 @@ NEW_MG.post.hashtags = (ctx) => new Promise((resolve) => {
 for (const [g, vs] of Object.entries(NEW_MG)) { const base = MG[g]; MG[g] = (ctx) => (vs[ctx.variant] ? vs[ctx.variant](ctx) : base(ctx)); }
 
 // ================================================================== Ping pong (break time, no score)
+// A tall table seen from above, drawn on a small pixel grid: they play from the top, you from the bottom.
+// You steer your paddle with the slider under the table (or drag on the table, or the arrow keys). Be under the ball when it
+// reaches you and it goes back; dead centre = a smash, which they rarely return.
 MG.pong = function (who) {
   return new Promise((resolve) => {
+    const me = G.save.char;
     const card = showModal(`<div class="mg-head"><div class="pp"></div><div><h3>🏓 Ping pong vs ${who}</h3>
-      <div class="ins">${onPhone() ? "<b>Tap</b> when the ball reaches your paddle. First to 3!" : "Press <b>SPACE</b> (or click) when the ball reaches your paddle. First to 3!"}</div></div></div>
-      <div class="beat pong"><canvas width="760" height="300"></canvas></div><p class="pscore" style="text-align:center;font-size:22px;font-weight:700">You 0 – 0 ${who}</p>`);
+      <div class="ins">Slide your paddle under the ball. First to 3 wins.</div></div></div>
+      <div class="pp2">
+        <div class="pp2-p them"><i class="pp2-f"></i><b>${who}</b><em>0</em></div>
+        <div class="pp2-t"><canvas width="180" height="260"></canvas><div class="pp2-say" hidden></div></div>
+        <div class="pp2-p you"><i class="pp2-f"></i><b>You</b><em>0</em></div>
+        <input class="pp2-sl" type="range" min="28" max="152" step="0.5" value="90" aria-label="Your paddle">
+      </div>`);
     card.querySelector(".pp").appendChild(portraitCanvas(G.img[who], 56));
-    const cv = card.querySelector(".beat canvas"), x = cv.getContext("2d"), me = G.save.char;
-    let you = 0, them = 0, bx = 380, by = 150, dir = -1, speed = 300, vy = 60, swing = 0, cool = 0, rally = 0, over = false, last = performance.now(), wait = 0.9;
-    const reset = (towards) => { bx = 380; by = 150; dir = towards; speed = 300; rally = 0; vy = (Math.random() - 0.5) * 160; wait = 0.8; };
-    const hit = () => {
-      if (over || wait > 0 || cool > 0) return;
-      swing = 0.18; cool = 0.45;                      // one swing at a time: mashing the key won't work
-      if (dir < 0 && bx < 150 && bx > 50) { dir = 1; rally++; speed = Math.min(720, speed + 55); vy = (Math.random() - 0.5) * 240; sfx("pop"); }
+    card.querySelector(".them .pp2-f").appendChild(portraitCanvas(G.img[who], 32));
+    card.querySelector(".you .pp2-f").appendChild(portraitCanvas(G.img[me], 32));
+    const cv = card.querySelector(".pp2-t canvas"), x = cv.getContext("2d"), sayEl = card.querySelector(".pp2-say"), sl = card.querySelector(".pp2-sl");
+    x.imageSmoothingEnabled = false;
+    // the table on the grid (180 x 260)
+    const T = { l: 18, r: 162, t: 22, b: 230 }, NET = 126, ME_Y = 220, THEM_Y = 32, REACH = 13;
+    let you = 0, them = 0, over = false, last = performance.now();
+    let dir = 1, t = 0, dur = 1.5, x0 = 90, x1 = 90, rally = 0, smash = false, wait = 1, swing = 0, myX = 90, opX = 90, sayT = 0, flash = 0, keyDir = 0;
+    const R = (v) => Math.round(v);
+    const say = (txt, cls) => { sayEl.textContent = txt; sayEl.className = `pp2-say ${cls || ""}`; sayEl.hidden = false; sayT = 0.9; };
+    const ballY = () => (dir > 0 ? THEM_Y + (ME_Y - THEM_Y) * t : ME_Y - (ME_Y - THEM_Y) * t);
+    const ballX = () => x0 + (x1 - x0) * t;
+    const shot = (d, fast) => {                       // a new ball flies from one end to the other
+      x0 = ballX(); dir = d; t = 0; x1 = T.l + 16 + Math.random() * (T.r - T.l - 32);
+      dur = Math.max(0.62, 1.5 - rally * 0.09 - (fast ? 0.25 : 0));
     };
-    const onKey = (e) => { if (e.code === "Space") { e.preventDefault(); hit(); } };
-    addEventListener("keydown", onKey); cv.onclick = hit;
-    if (onPhone()) card.addEventListener("pointerdown", hit);                 // a phone: the whole page is your paddle
+    const serve = (towards) => { rally = 0; smash = false; x0 = x1 = 90; t = 0; dir = towards; wait = 0.9; say("Ready…", "soft"); shot(towards); x0 = 90; };
+    const score = () => { card.querySelector(".them em").textContent = them; card.querySelector(".you em").textContent = you; };
     const point = (mine) => {
       if (mine) you++; else them++;
-      sfx(mine ? "ok" : "bad");
-      card.querySelector(".pscore").textContent = `You ${you} – ${them} ${who}`;
-      if (you >= 3 || them >= 3) { over = true; removeEventListener("keydown", onKey); setTimeout(() => { closeModal(); resolve(you > them); }, 900); }
-      else reset(mine ? -1 : 1);
+      sfx(mine ? "ok" : "bad"); score();
+      card.querySelector(mine ? ".you" : ".them").classList.remove("pop"); void cv.offsetWidth;
+      card.querySelector(mine ? ".you" : ".them").classList.add("pop");
+      if (you >= 3 || them >= 3) {
+        over = true; removeEventListener("keydown", onKey); removeEventListener("keyup", onKey);
+        say(you > them ? "You win!" : `${who} wins`, you > them ? "good" : "bad"); sayT = 9;
+        setTimeout(() => { closeModal(); resolve(you > them); }, 1300);
+      } else { serve(mine ? -1 : 1); say(mine ? "Point!" : "Missed", mine ? "good" : "bad"); }
+    };
+    // ---- your paddle: the slider, a finger on the table, or the arrow keys
+    const setX = (v) => { myX = clamp(v, 28, 152); sl.value = myX; };
+    sl.addEventListener("input", () => { myX = +sl.value; });
+    const fromTable = (e) => { const r = cv.getBoundingClientRect(); setX((e.clientX - r.left) / r.width * 180); };
+    cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); fromTable(e); });
+    cv.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") fromTable(e); });
+    const onKey = (e) => { if (e.code === "ArrowLeft" || e.code === "ArrowRight") { e.preventDefault(); keyDir = e.type === "keyup" ? 0 : e.code === "ArrowLeft" ? -1 : 1; } };
+    addEventListener("keydown", onKey); addEventListener("keyup", onKey);
+    const fitSlider = () => { const w = cv.getBoundingClientRect().width; if (w) sl.style.width = Math.round(w * 124 / 180 + 46) + "px"; };   // the slider spans exactly where the paddle can go
+    const reach = () => {                              // the ball got to you: were you under it?
+      const d = Math.abs(ballX() - myX);
+      if (d > REACH) return false;
+      rally++; smash = d <= 4; swing = 0.16; flash = 0.15;
+      say(smash ? "Smash!" : "Nice", smash ? "good" : ""); sfx("pop");
+      shot(-1, smash); return true;
+    };
+    // ---- pixel drawing helpers
+    const rect = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(R(a), R(b), R(w), R(h)); };
+    const disc = (cx, cy, r, c) => { x.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy + r * 0.8)); x.fillRect(R(cx) - w, R(cy) + dy, w * 2 + 1, 1); } };
+    const paddle = (cx, cy, up, lift) => {            // a red round paddle with a wooden handle (pointing away from the table)
+      const y = cy - lift;
+      rect("#2b2230", cx - 2, up ? y + 7 : y - 15, 5, 9); rect("#b06a2c", cx - 1, up ? y + 8 : y - 14, 3, 7);
+      disc(cx, y, 9, "#2b2230"); disc(cx, y, 8, "#e8322c"); disc(cx - 2, y - 2, 4, "#ff6a5c"); rect("#ffb3a8", cx - 4, y - 5, 2, 2);
     };
     const frame = (now) => {
-      if (over) return;
+      if (!card.isConnected) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (wait > 0) wait -= dt; else {
-        bx += dir * speed * dt; by += vy * dt;
-        if (by < 40 || by > 260) vy = -vy;
-        // the opponent gets less reliable the longer a rally goes, so points always end
-        if (dir > 0 && bx > 650) { if (Math.random() < Math.max(0.2, 0.85 - rally * 0.15)) { dir = -1; speed = Math.min(720, speed + 40); vy = (Math.random() - 0.5) * 240; sfx("pop"); } else { point(true); } }
-        if (dir < 0 && bx < 30) point(false);
+      if (!over) {
+        if (wait > 0) wait -= dt;
+        else {
+          t += dt / dur;
+          if (dir < 0 && t >= 1) {                    // it reached them: they return it, less often the longer it goes (and rarely after a smash)
+            const keep = Math.max(0.2, 0.92 - rally * 0.1 - (smash ? 0.35 : 0));
+            if (Math.random() < keep) { sfx("tick"); smash = false; shot(1); } else point(true);
+          } else if (dir > 0 && t >= 1 && reach()) { /* back it goes */ }
+          else if (dir > 0 && t >= 1.12) point(false);              // it went past you
+        }
       }
-      swing = Math.max(0, swing - dt); cool = Math.max(0, cool - dt);
-      // table
-      x.fillStyle = "#2d2638"; x.fillRect(0, 0, 760, 300);
-      x.fillStyle = "#2f5fc4"; x.fillRect(60, 30, 640, 240);
-      x.strokeStyle = "#fff"; x.lineWidth = 4; x.strokeRect(60, 30, 640, 240);
-      x.beginPath(); x.moveTo(60, 150); x.lineTo(700, 150); x.lineWidth = 2; x.stroke();
-      x.fillStyle = "#dfe6f2"; x.fillRect(377, 22, 6, 256);
-      // hit zone + paddles
-      x.fillStyle = "rgba(255,224,138,.18)"; x.fillRect(50, 30, 100, 240);
-      x.fillStyle = "#e8322c"; x.beginPath(); x.ellipse(80 + swing * 120, Math.max(60, Math.min(240, by)), 14, 34, 0, 0, 7); x.fill();
-      x.fillStyle = "#e8322c"; x.beginPath(); x.ellipse(680, Math.max(60, Math.min(240, by)), 14, 34, 0, 0, 7); x.fill();
-      x.fillStyle = "#fff8ef"; x.beginPath(); x.arc(bx, by, 9, 0, 7); x.fill();
-      x.fillStyle = "#fff8ef"; x.font = "16px 'ClearDigits', 'Pixelify Sans'"; x.fillText(me, 66, 22); x.textAlign = "right"; x.fillText(who, 694, 22); x.textAlign = "left";
-      if (wait > 0) { x.fillStyle = "#ffe08a"; x.font = "26px 'ClearDigits', 'Pixelify Sans'"; x.textAlign = "center"; x.fillText("Ready…", 380, 160); x.textAlign = "left"; }
+      swing = Math.max(0, swing - dt); flash = Math.max(0, flash - dt);
+      if (keyDir) setX(myX + keyDir * 170 * dt);
+      fitSlider();
+      if (sayT > 0) { sayT -= dt; if (sayT <= 0) sayEl.hidden = true; }
+      const by = ballY(), bx = ballX();
+      opX += ((dir < 0 ? bx : 90) - opX) * Math.min(1, dt * 7);
+      // ---- the table
+      x.clearRect(0, 0, 180, 260);
+      rect("rgba(43,34,48,.18)", T.l + 4, T.t + 6, T.r - T.l, T.b - T.t + 6);                  // its shadow
+      rect("#2b2230", T.l - 2, T.t - 2, T.r - T.l + 4, T.b - T.t + 10);                       // outline + front edge
+      rect("#24509e", T.l, T.b, T.r - T.l, 6);
+      rect("#3a74d6", T.l, T.t, T.r - T.l, T.b - T.t);
+      rect("#4c86e6", T.l, T.t, T.r - T.l, 2);
+      rect("#fff8ef", T.l + 3, T.t + 3, T.r - T.l - 6, 2); rect("#fff8ef", T.l + 3, T.b - 5, T.r - T.l - 6, 2);
+      rect("#fff8ef", T.l + 3, T.t + 3, 2, T.b - T.t - 6); rect("#fff8ef", T.r - 5, T.t + 3, 2, T.b - T.t - 6);
+      rect("rgba(255,248,239,.7)", 89, T.t + 5, 2, T.b - T.t - 10);
+      // where the ball will cross your end: a small yellow mark, once it is past the net
+      if (dir > 0 && wait <= 0 && by > NET && !over) { const lx = x1; rect("#ffd23f", lx - 6, ME_Y - 1, 12, 2); rect("#ffd23f", lx - 1, ME_Y - 5, 2, 10); }
+      // the net
+      rect("#2b2230", T.l - 6, NET - 2, T.r - T.l + 12, 6); rect("#e9e4f0", T.l - 5, NET - 1, T.r - T.l + 10, 3);
+      for (let i = T.l - 3; i < T.r + 4; i += 4) rect("#b9b0c8", i, NET, 1, 1);
+      rect("#2b2230", T.l - 8, NET - 4, 4, 9); rect("#2b2230", T.r + 4, NET - 4, 4, 9);
+      // the ball: a shadow on the table, the ball above it (it bounces once on the far half)
+      if (!over || sayT > 0) {
+        const hgt = wait > 0 ? 6 : t < 0.68 ? Math.sin(Math.PI * t / 0.68) * 18 : Math.sin(Math.PI * Math.min(1, (t - 0.68) / 0.32)) * 9;
+        if (by > T.t - 4 && by < T.b + 14) rect("rgba(20,30,70,.35)", bx - 3, by - 1, 6, 3);
+        rect("#2b2230", bx - 3, by - hgt - 3, 6, 6); rect("#fff8ef", bx - 2, by - hgt - 2, 4, 4); rect("#ffffff", bx - 2, by - hgt - 2, 2, 2);
+      }
+      // the paddles (yours lifts when you swing)
+      paddle(opX, THEM_Y - 4, false, 0);
+      paddle(myX, ME_Y + 6, true, swing > 0 ? 6 : 0);
+      if (flash > 0) disc(myX, ME_Y + 6 - 6, 14, `rgba(255,248,239,${flash * 3})`);
       requestAnimationFrame(frame);
     };
+    serve(1);
     requestAnimationFrame(frame);
   });
 };

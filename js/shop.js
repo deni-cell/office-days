@@ -3,30 +3,26 @@
 "use strict";
 
 // ================================================================== catalog
-// cat: snack | drink | extra · stock: how many Zeko has per day · fx: what it does when you use it
-// Snacks only take the edge off (they never fill you past SNACK_CAP); drinks give a boost, not hydration (water is free).
+// cat: snack | drink | boost (boosts are sold in Perks → Boosts) · stock: how many per day · fx: what it does when you use it
+// Snacks only take the edge off (they never fill you past SNACK_CAP); drinks are speed boosts (focus: more time in tasks).
 const SNACKS = [
-  { id: "banana",    cat: "snack", icon: "🍌", name: "Banana",        price: 2,  day: 1, stock: 3, fx: { hunger: 6, energy: 4 } },
-  { id: "cookie",    cat: "snack", icon: "🍪", name: "Cookie",        price: 3,  day: 1, stock: 3, fx: { hunger: 5, sugar: 25 } },
-  { id: "chips",     cat: "snack", icon: "🍟", name: "Chips",         price: 4,  day: 1, stock: 2, fx: { hunger: 8 } },
-  { id: "chocolate", cat: "snack", icon: "🍫", name: "Chocolate",     price: 5,  day: 2, stock: 2, fx: { hunger: 5, sugar: 45 } },
-  { id: "croissant", cat: "snack", icon: "🥐", name: "Croissant",     price: 6,  day: 3, stock: 2, fx: { hunger: 10, energy: 6 } },
-  { id: "gummies",   cat: "snack", icon: "🍬", name: "Gummy Bears",   price: 5,  day: 4, stock: 2, fx: { hunger: 3, sugar: 70 } },
-  { id: "protein",   cat: "snack", icon: "🥜", name: "Protein Bar",   price: 8,  day: 4, stock: 2, fx: { hunger: 10, energy: 12 } },
-  { id: "donut",     cat: "snack", icon: "🍩", name: "Donut",         price: 7,  day: 5, stock: 2, fx: { hunger: 8, sugar: 50 } },
-  { id: "jug",       cat: "drink", icon: "🫙", name: "Water Jug",     price: 0,  day: 1, stock: 99, note: "<span>Refills an empty</span><span>water machine</span>" },
-  { id: "soda",      cat: "drink", icon: "🥤", name: "Soda",          price: 3,  day: 1, stock: 2, fx: { energy: 8, sugar: 20 } },
-  { id: "icedtea",   cat: "drink", icon: "🍵", name: "Iced Tea",      price: 4,  day: 2, stock: 2, fx: { energy: 10 } },
-  { id: "juice",     cat: "drink", icon: "🧃", name: "Juice",         price: 5,  day: 3, stock: 2, fx: { energy: 6, sugar: 30 } },
-  { id: "coconut",   cat: "drink", icon: "🥥", name: "Coconut Water", price: 6,  day: 4, stock: 2, fx: { chill: 120 } },
-  { id: "energy",    cat: "drink", icon: "🔋", name: "Energy Drink",  price: 8,  day: 4, stock: 1, fx: { energy: 25 } },
-  { id: "bubbletea", cat: "drink", icon: "🧋", name: "Bubble Tea",    price: 8,  day: 5, stock: 2, fx: { energy: 12, sugar: 45 } },
-  { id: "smoothie",  cat: "drink", icon: "🍓", name: "Smoothie",      price: 9,  day: 6, stock: 1, fx: { energy: 15, hunger: 6 } },
-  { id: "milk",      cat: "grocery", icon: "🥛", name: "Milk & Cereal", price: 12, day: 1, stock: 1, note: "<span>🍔 +15 hunger</span><span>quick breakfast</span>" },
-  { id: "groceries", cat: "grocery", icon: "🍎", name: "Fruit Bowl",    price: 25, day: 2, stock: 1, note: "<span>🍎 4 free fruit</span><span>in the kitchen</span>" },
-  { id: "ice",       cat: "grocery", icon: "🧊", name: "Bag of Ice",    price: 10, day: 2, stock: 2, note: "<span>💧 Slower thirst</span><span>for 3 minutes</span>" },
-  { id: "beans",     cat: "grocery", icon: "🫘", name: "Coffee Beans",  price: 15, day: 3, stock: 1, note: "<span>⚡ +30 energy</span><span>fresh coffee now</span>" },
-  { id: "snackbox",  cat: "grocery", icon: "📦", name: "Snack Box",     price: 55, day: 4, stock: 1, note: "<span>🍪 10 free snacks</span><span>in the kitchen</span>" },
+  // Zeko's (v234): three snacks, small → big, and three drinks, short → long. All there from day 1, no daily limit.
+  { id: "banana",    cat: "snack", icon: "🍌", name: "Banana",       price: 2,  day: 1, stock: 99, fx: { hunger: 10 } },
+  { id: "croissant", cat: "snack", icon: "🥐", name: "Croissant",    price: 5,  day: 1, stock: 99, fx: { hunger: 20 } },
+  { id: "protein",   cat: "snack", icon: "🥜", name: "Protein Bar",  price: 9,  day: 1, stock: 99, fx: { hunger: 30 } },
+  { id: "soda",      cat: "drink", icon: "🥤", name: "Soda",         price: 3,  day: 1, stock: 99, fx: { sugar: 30 } },
+  { id: "juice",     cat: "drink", icon: "🧃", name: "Juice",        price: 6,  day: 1, stock: 99, fx: { sugar: 60 } },
+  { id: "energy",    cat: "drink", icon: "🔋", name: "Energy Drink", price: 10, day: 1, stock: 99, fx: { sugar: 90, focus: 90 } },
+  // not sold any more (old: true): only here so the ones still in a bag can be eaten
+  { id: "cookie",    old: true, cat: "snack", icon: "🍪", name: "Cookie",        price: 3, day: 1, stock: 0, fx: { hunger: 5, sugar: 25 } },
+  { id: "chips",     old: true, cat: "snack", icon: "🍟", name: "Chips",         price: 4, day: 1, stock: 0, fx: { hunger: 8 } },
+  { id: "chocolate", old: true, cat: "snack", icon: "🍫", name: "Chocolate",     price: 5, day: 1, stock: 0, fx: { hunger: 5, sugar: 45 } },
+  { id: "gummies",   old: true, cat: "snack", icon: "🍬", name: "Gummy Bears",   price: 5, day: 1, stock: 0, fx: { hunger: 3, sugar: 70 } },
+  { id: "donut",     old: true, cat: "snack", icon: "🍩", name: "Donut",         price: 7, day: 1, stock: 0, fx: { hunger: 8, sugar: 50 } },
+  { id: "icedtea",   old: true, cat: "drink", icon: "🍵", name: "Iced Tea",      price: 4, day: 1, stock: 0, fx: { sugar: 40 } },
+  { id: "coconut",   old: true, cat: "drink", icon: "🥥", name: "Coconut Water", price: 6, day: 1, stock: 0, fx: { sugar: 60 } },
+  { id: "bubbletea", old: true, cat: "drink", icon: "🧋", name: "Bubble Tea",    price: 8, day: 1, stock: 0, fx: { sugar: 75, hunger: 4 } },
+  { id: "smoothie",  old: true, cat: "drink", icon: "🍓", name: "Smoothie",      price: 9, day: 1, stock: 0, fx: { sugar: 60, hunger: 8, focus: 45 } },
   { id: "cigs",      cat: "boost", icon: "🚬", name: "Cigarettes",    price: 15, pct: 0.04, day: 1, stock: 99, note: "<span>💰 +25% pay all day</span><span>Gimi, Edin & Lav</span>" },
   { id: "lucky",     cat: "boost", icon: "🍀", name: "Lucky Clover",  price: 60, pct: 0.05, day: 2, stock: 1, buff: ["vip", 1],    note: "<span>👑 2× more VIPs</span><span>rest of today</span>" },
   { id: "playlist",  cat: "boost", icon: "🎧", name: "Office Playlist", price: 50, pct: 0.03, day: 3, stock: 1, buff: ["speed", 0.25], note: "<span>⚡ Team 25% faster</span><span>rest of today</span>" },
@@ -36,30 +32,33 @@ const SNACKS = [
 const SNACK_CAP = 60, CUPS_MAX = 6;
 // 🪴 what each piece of decor does while it's in the office (counted once per kind, on top of the +1% pay each)
 const DECOR_FX = {
-  plant: ["thirst", 0.03], cactus: ["thirst", 0.02], monstera: ["thirst", 0.05], bonsai: ["calm", 0.03], mossrug: ["thirst", 0.03],
-  lamp: ["tire", 0.02], lavalamp: ["tire", 0.03], beanbag: ["tire", 0.05], armchair: ["tire", 0.05], vinyl: ["tire", 0.04], speaker: ["tire", 0.04], hoop: ["tire", 0.05], arcade: ["tire", 0.06],
+  plant: ["walk", 0.03], cactus: ["walk", 0.02], monstera: ["walk", 0.05], bonsai: ["calm", 0.03], mossrug: ["walk", 0.03],
+  lamp: ["walk", 0.02], lavalamp: ["walk", 0.03], beanbag: ["walk", 0.05], armchair: ["walk", 0.05], vinyl: ["walk", 0.04], speaker: ["walk", 0.04], hoop: ["walk", 0.05], arcade: ["walk", 0.06],
   fridge: ["hunger", 0.05], vending: ["hunger", 0.08],
   rug: ["calm", 0.02], roundrug: ["calm", 0.02], pawrug: ["calm", 0.02], plush: ["calm", 0.02], nonarug: ["calm", 0.03], cattree: ["calm", 0.04], duck: ["calm", 0.04], fishtank: ["calm", 0.05], persian: ["calm", 0.05],
   globe: ["xp", 0.03], guitar: ["xp", 0.04], rainbow: ["xp", 0.04], bookshelf: ["xp", 0.05],
   runner: ["walk", 0.02], checker: ["walk", 0.03], surfboard: ["walk", 0.03], bike: ["walk", 0.04],
   razemat: ["flow", 0.03], neon: ["flow", 0.03], nonaxraze: ["flow", 0.05], teamrug: ["flow", 0.05], trophy: ["flow", 0.05],
+  // level rewards: every 10th level gives a bonus that keeps growing, level 100 the biggest one in the game
+  bronzecup: ["pay", 0.03], silvercup: ["pay", 0.04], goldcup: ["pay", 0.05], crystalball: ["xp", 0.06], rocket: ["flow", 0.05],
+  dragonegg: ["pay", 0.08], unicorn: ["xp", 0.10], phoenix: ["pay", 0.10], galaxy: ["xp", 0.12], legend: ["all", 0.25],
 };
 const SMOKERS = ["Gimi", "Edin", "Lav"];                    // snacks never fill you past 60% · cups per water jug
 const FOODS = [                                        // every lunch fills you up. perk: what it adds for the rest of the day · now: what it adds right away
   { id: "burgers",  tier: "Cheap",      icon: "🍔", name: "Burgers",       price: 18,  day: 1, hunger: 100, desc: "🍔 Full", short: "Fills you up" },
   { id: "pizza",    tier: "Mid",        icon: "🍕", name: "Pizza",         price: 30,  day: 2, hunger: 100, pay: 0.10, perk: ["+10% pay"], desc: "🍔 Full · 💰 +10%", short: "Fills you up · clients pay +10% today" },
-  { id: "wraps",    tier: "Mid",        icon: "🌯", name: "Wraps & Fries", price: 26,  day: 3, hunger: 100, water: 40, now: "+ Water", desc: "🍔 Full · 💧 +40", short: "Fills you up · some water too" },
+  { id: "wraps",    tier: "Mid",        icon: "🌯", name: "Wraps & Fries", price: 26,  day: 3, hunger: 100, buff: ["walk", 0.15], perk: ["Walk 15% faster"], desc: "🍔 Full · 👟 +15%", short: "Fills you up · walk faster today" },
   { id: "tacos",    tier: "Mid",        icon: "🌮", name: "Tacos",         price: 40,  day: 3, hunger: 100, buff: ["xp", 0.20], perk: ["+20% XP"], desc: "🍔 Full · ⭐ +20%", short: "Fills you up · +20% XP today" },
-  { id: "ramen",    tier: "Mid",        icon: "🍜", name: "Ramen",         price: 48,  day: 4, hunger: 100, buff: ["tire", 0.40], perk: ["Energy lasts longer"], desc: "🍔 Full · ⚡ lasts longer", short: "Fills you up · energy lasts longer today" },
-  { id: "sushi",    tier: "High class", icon: "🍣", name: "Sushi",         price: 60,  day: 4, hunger: 100, water: 100, pay: 0.20, perk: ["+20% pay"], now: "+ Water", desc: "🍔💧 Full · 💰 +20%", short: "Food and water full · +20% pay today" },
+  { id: "ramen",    tier: "Mid",        icon: "🍜", name: "Ramen",         price: 48,  day: 4, hunger: 100, pay: 0.15, perk: ["+15% pay"], desc: "🍔 Full · 💰 +15%", short: "Fills you up · clients pay +15% today" },
+  { id: "sushi",    tier: "High class", icon: "🍣", name: "Sushi",         price: 60,  day: 4, hunger: 100, pay: 0.20, perk: ["+20% pay"], desc: "🍔 Full · 💰 +20%", short: "Fills you up · +20% pay today" },
   { id: "pasta",    tier: "High class", icon: "🍝", name: "Pasta",         price: 75,  day: 5, hunger: 100, buff: ["calm", 0.25], perk: ["Clients wait longer"], desc: "🍔 Full · ☕ clients wait longer", short: "Fills you up · clients wait longer today" },
-  { id: "steak",    tier: "High class", icon: "🥩", name: "Steak Dinner",  price: 110, day: 6, hunger: 100, water: 100, pay: 0.30, energy: 0.6, perk: ["+30% pay", "Energy lasts longer"], now: "+ Water", desc: "All full · 💰 +30% · ⚡ lasts longer", short: "Everything full · +30% pay · more energy" },
+  { id: "steak",    tier: "High class", icon: "🥩", name: "Steak Dinner",  price: 110, day: 6, hunger: 100, pay: 0.30, buff: ["walk", 0.25], perk: ["+30% pay", "Walk 25% faster"], desc: "🍔 Full · 💰 +30% · 👟 +25%", short: "Fills you up · +30% pay · walk faster" },
 ];
 const PETS = [
   { id: "nona",   icon: "🐈", name: "Nona the Cat", price: 300, day: 3, desc: "<span>A cat that roams</span><span>around the office</span>" },
   { id: "treats", icon: "🐟", name: "Cat Treats",   price: 10,  day: 3, desc: "<span>Nona follows you</span><span>for 1 minute</span>", needs: "nona" },
 ];
-const HUNGER_RATE = 22 / 60, DAY_HUNGER = 80;        // per game minute; you start the day a little peckish
+const HUNGER_RATE = 18 / 60, DAY_HUNGER = 80;        // per game minute; you start the day a little peckish
 const PICKUP = { x: 2305, y: 175 };                   // where the courier waits, just inside the entrance
 const SMOKE_SPOTS = { Gimi: { x: 2525, y: 372, label: "on a smoke break 🚬", face: 2 }, Edin: { x: 2615, y: 380, label: "on a smoke break 🚬", face: 1 } };
 const STOOLS = [                                      // the six kitchen stools: three behind the table, three in front
@@ -70,7 +69,8 @@ const TABLE_MID = { x: 2290, y: 470 };
 const SNACK_SPOT = { x: 2092, y: 604 };               // stand here (below the 🍎 on the table) for a kitchen snack
 const SURFACES = [[722, 384, 834, 572]];        // tables small decor can stand on (the rhino table); every free desk top comes from the mask
 const KITCHEN_TABLE = [2070, 414, 2506, 534];     // lunch goes here: no decor on it
-const SMALL_DECOR = ["plant", "vinyl", "fishtank", "neon", "trophy", "cactus", "bonsai", "lavalamp", "globe", "plush"];
+const SMALL_DECOR = ["plant", "vinyl", "fishtank", "neon", "trophy", "cactus", "bonsai", "lavalamp", "globe", "plush",
+  "mugs", "succulents", "deskfan", "bookstack", "radio", "typewriter", "penguin"];        // these fit on a desk or table
 const DENI_STARVING = [                              // 25% and still no lunch: Deni is not okay
   "I just tried to eat my stylus. PLEASE. ORDER. FOOD.",
   "I can see colors that don't exist. That's the hunger talking. Lunch. Now.",
@@ -111,7 +111,7 @@ const Shop = {
     jobs.push(Wardrobe.load());
     for (const n of Object.keys(Shop.data.outfits)) jobs.push(loadImg(`assets/shop/table/${n.toLowerCase()}.png`).then((i) => G.img[n + "_table"] = i));
   },
-  decorDef(id) { return Shop.data.decor.find((d) => d.id === id) || Luxe.def(id) || Office.artDef(id); },
+  decorDef(id) { return Shop.data.decor.find((d) => d.id === id) || Luxe.def(id) || Prog.lvDef(id) || Office.artDef(id); },
   unlocked() { return ((G.save.clientsTotal || 0) >= 1 && !G.tourAt) || !!G.save.shopTour; },      // tourAt: Lav is about to show the buttons, hands off until then
 
   // ---------------------------------------------------------------- day start / save defaults
@@ -139,7 +139,7 @@ const Shop = {
     }
     if (sv.day > 1 && sv.freshDay !== sv.day) {                         // things that open up today get a "new" mark
       sv.freshDay = sv.day;
-      for (const x of SNACKS) if (x.day === sv.day && !(x.buff && Boost.useless(x.buff[0]))) if (!(onPhone() && x.cat === "grocery")) Fresh.add(x.cat === "boost" ? `agency:boosts:${x.id}` : `shop:${x.cat === "grocery" ? "groceries" : "snacks"}:${x.id}`);
+      for (const x of SNACKS) if (!x.old && x.day === sv.day && !(x.buff && Boost.useless(x.buff[0]))) if (!(onPhone() && x.cat === "grocery")) Fresh.add(x.cat === "boost" ? `agency:boosts:${x.id}` : `shop:${x.cat === "grocery" ? "groceries" : "snacks"}:${x.id}`);
       for (const x of Shop.data.decor) if (x.day === sv.day) Fresh.add(`office:decor:${x.id}`);
     }
     Shop.renderDock();
@@ -167,9 +167,10 @@ const Shop = {
   update(dt, running) {
     if (G.eating) Shop.updateEating(dt);
     if (!running) return;
-    G.hunger = Math.max(0, G.hunger - dt * MIN_PER_SEC * HUNGER_RATE * Prog.hungerDrain() * Agency.slow("food") * needPace());
+    if (!curseOn("tireless")) G.hunger = Math.max(0, G.hunger - dt * MIN_PER_SEC * HUNGER_RATE * (curseOn("swift") ? 1.6 : 1) * Prog.hungerDrain() * Agency.slow("food") * needPace());
     if (Agency.auto("food") && G.hunger < 30 && !G.eating) { G.hunger = 100; floatText(G.player.x, G.player.y - 200, "Auto-eat"); }      // the last Food upgrade
     if (G.sugar > 0) G.sugar -= dt;
+    if (G.focus > 0) G.focus -= dt;
     if (G.treats > 0) G.treats -= dt;
     if (G.chill > 0) G.chill -= dt;
     const l = G.today.lunch;
@@ -210,7 +211,7 @@ const Shop = {
   },
 
   // ---------------------------------------------------------------- dock buttons (stacked on the left): coloured squares with a white
-  // pixel icon, no words (like the Volt button). The names are in the tooltips.
+  // pixel icon, no words. The names are in the tooltips.
   ICONS: {
     shop:   ["W...........", "WW..........", ".WWWWWWWWWWW", ".WW.W.W.W.WW", ".WWWWWWWWWWW", "..WW.W.W.WW.", "..WWWWWWWWW.", "..W.........", "..WWWWWWWWW.", "............", "...WW....WW.", "...WW....WW."],
     jobs:   ["....WWWW....", "..WWWSSWWW..", ".WWWWWWWWWW.", ".W........W.", ".W.W..WWW.W.", ".W........W.", ".W.W..WWW.W.", ".W........W.", ".W.W..WW..W.", ".W........W.", ".WWWWWWWWWW.", "............"],
@@ -229,6 +230,10 @@ const Shop = {
       ["................", ".........KKKK...", "........KRWWRK..", ".......KRWWRRRK.", ".......KRWKKRrK.",
        ".......KRRKKRrK.", ".......KRRRRrrK.", "........KRRrrK..", ".........KRrK...", "..........KK....",
        "................", "................", "................", "................", "................", "................"]],
+    trophy: [                          // the road: a gold cup on a blue stand
+      "................", "...KKKKKKKKKK...", ".KKKLYYYYYYOKKK.", "KYKKLYYWYYYOKKYK", "KYKKLYWWWYYOKKYK", ".KYKKLYWYYOKKYK.",
+      "..KKKKLYYOKKKK..", "......KYOK......", "......KYOK......", ".....KKYOKK.....", "....KOOOOOOK....", "...KKKKKKKKKK...",
+      "...KBBBBBBBBK...", "...KbbbbbbbbK...", "...KKKKKKKKKK...", "................"],
   // menus (tools/… see scratch icons.py): 16×16, same format
     restart: ["........KWKK....", "........KWWWK...", ".....KKKKWWWWKK.", "....KWWWKWWWWWWK", "...KWWWWKWWWWKK.", "..KWWWWKKWWWK...", "..KWWWK.KWKKKK..", ".KWWWK...K.KWWK.", ".KWWWK....KWWWK.", ".KWWWK....KWWWK.", "..KWWWK..KWWWK..", "..KWWWWKKWWWWK..", "...KWWWWWWWWK...", "....KWWWWWWK....", ".....KKKKKK.....", "................"],
     home: [".......K........", "......KRK..KK...", ".....KRRRKKrrK..", "....KRRRRRKrrK..", "...KRRRRRRRrrK..", "..KRRRRRRRRrrK..", ".KRRRRRRRRRRRRK.", "KRRRRRRRRRRRRRRK", "RRRRRRRRRRRRRRRR", "KKKWWWWWWWWWWKKK", "..KWWWbbbbWWWK..", "..KWWWbbbbWWWK..", "..KWWWbbYbWWWK..", "..KWWWbbbbWWWK..", "..KWWWbbbbWWWK..", "...KKKKKKKKKK..."],
@@ -253,14 +258,15 @@ const Shop = {
     if (Array.isArray(grid[0])) {                       // layers: later ones paint over earlier ones
       grid = grid[0].map((row, y) => [...row].map((c, x) => grid.reduce((v, L) => L[y][x] !== "." ? L[y][x] : v, ".")).join(""));
     }
-    const n = grid.length; let sh = "", px = "", top = n, bot = -1;
+    const n = grid.length; let sh = "", px = "", top = n, bot = -1, lft = n, rgt = -1;
     grid.forEach((row, y) => [...row].forEach((c, x) => {
       if (c === ".") return;
-      if (y < top) top = y; if (y > bot) bot = y;
+      if (y < top) top = y; if (y > bot) bot = y; if (x < lft) lft = x; if (x > rgt) rgt = x;
       px += `<rect x="${x}" y="${y}" width="1" height="1" fill="${Shop.PAL[c]}"/>`;
       if (c !== "S" && c !== "s") sh += `<rect x="${x}" y="${y + 1}" width="1" height="1"/>`;
     }));
-    return `<svg class="dk-ic ${n > 12 ? "big" : ""}" viewBox="0 ${mid && bot >= 0 ? (top + bot + 2 - (n + 1)) / 2 : 0} ${n} ${n + 1}" shape-rendering="crispEdges" aria-hidden="true"><g fill="rgba(0,0,0,.28)">${sh}</g>${px}</svg>`;
+    const x0 = rgt >= 0 ? (lft + rgt + 1 - n) / 2 : 0, y0 = bot >= 0 ? (top + bot + 1 - (n + 1)) / 2 : 0;     // the coloured drawing in the middle (its shadow may hang out a little)
+    return `<svg class="dk-ic ${n > 12 ? "big" : ""}" viewBox="${x0} ${y0} ${n} ${n + 1}" shape-rendering="crispEdges" aria-hidden="true"><g fill="rgba(0,0,0,.28)">${sh}</g>${px}</svg>`;
   },
   renderDock() {
     const dock = $("#dock"), lock = !Shop.unlocked(), rdy = Jobs.badge(), wp = !lock && Agency.has("lunch");
@@ -270,12 +276,12 @@ const Shop = {
       return n ? `<i class="nbadge">${n > 9 ? "9+" : n}</i>` : "";
     };      // no red numbers for new things (the NEW tag in the shop says it); only: the Safe is full
     const L = lock ? "locked" : "", li = lock ? "<i>🔒</i>" : "";
-    dock.innerHTML = `<button class="dock-btn sq shop ${L}" id="btn-shop" title="Zeko's Shop: snacks, drinks, groceries, outfits">${Shop.icon("shop")}${lock ? li : nb("shop")}</button>
-      <button class="dock-btn wolt ${wp ? "plus" : ""} ${wp && G.save.woltOff ? "off" : ""} ${L}" id="btn-food" title="${wp ? "Volt+ · Premium" : "Order lunch"}"><img src="assets/ui/volt_text.png?v=1" alt="Volt">${wp ? `<b class="wplus">+</b>` : ""}${li}</button>
+    dock.innerHTML = `<button class="dock-btn sq shop ${L}" id="btn-shop" title="Zeko's Shop: food, outfits, your bag">${Shop.icon("shop")}${lock ? li : nb("shop")}</button>
+      <button class="dock-btn sq food ${wp && G.save.woltOff ? "off" : ""} ${L}" id="btn-food" title="${wp ? `Lunch · auto-order ${G.save.woltOff ? "off" : "on"}` : "Order lunch"}">${Shop.icon("i_burgers")}${li}</button>
       <button class="dock-btn sq jobs ${rdy && !lock ? "ready" : ""} ${L}" id="btn-jobs" title="Jobs: today's goals and team jobs">${Shop.icon("jobs")}${lock ? li : rdy ? `<i class="nbadge">${rdy}</i>` : ""}</button>
-      <button class="dock-btn sq agency ${L}" id="btn-agency" title="Perks: team, desks, clients, services">${Shop.icon("agency")}${lock ? li : nb("agency")}</button>
+      <button class="dock-btn sq agency ${L}" id="btn-agency" title="Perks: money, team, services, boosts">${Shop.icon("agency")}${lock ? li : nb("agency")}</button>
       <button class="dock-btn sq office ${L}" id="btn-office" title="Decor: decorations, floors, walls, desks">${Shop.icon("office")}${lock ? li : nb("office")}</button>
-      <button class="dock-btn sq road ${L}" id="btn-road" title="Agency Road: your levels, rewards and perk cards">${Shop.icon("road")}${li}</button>`;
+      <button class="dock-btn sq road ${L}" id="btn-road" title="Your road: past days to replay, levels and rewards">${Shop.icon("trophy")}${lock ? li : Prog.prizeReady() ? `<i class="nbadge">!</i>` : ""}</button>`;
     const free = () => G.state === "play" && !G.modal && !G.placing && !G.eating;
     const go = (fn) => () => {
       if (!free()) return;
@@ -287,10 +293,10 @@ const Shop = {
     $("#btn-jobs").onclick = go(() => Jobs.open(Jobs.bestTab()));
     $("#btn-agency").onclick = go(() => Agency.open(Safe.on() && Safe.full() ? "safe" : Fresh.tab("agency") || Agency.alertTab()));
     $("#btn-office").onclick = go(() => Office.open(Fresh.tab("office")));
-    $("#btn-road").onclick = go(() => Prog.openRoad());
+    $("#btn-road").onclick = go(() => Prog.openRoad(Prog.prizeReady() || undefined));
   },
   // 🪴 every decoration you place makes the office nicer: +1% pay each, up to +20%
-  vibe() { return Math.min(20, (G.save.decor || []).length) / 100; },
+  vibe() { const sv = G.save, n = (sv.decor || []).length + Object.values(sv.decorBag || {}).reduce((a, b) => a + Math.max(0, b), 0); return Math.min(20, n) / 100; },      // every decoration you own, placed or not
 
   // ================================================================ ZEKO'S PLACE
   open(tab) {
@@ -299,17 +305,17 @@ const Shop = {
     else if (tab === "decor" || tab === "luxe") return Office.open(tab);
     if (tab) Shop.tab = tab;
     if ((Shop.tab === "decor" && !ph) || Shop.tab === "luxe" || Shop.tab === "drinks") Shop.tab = "snacks";
-    if (Shop.tab === "extras") Shop.tab = "groceries";
+    if (Shop.tab === "extras" || Shop.tab === "groceries") Shop.tab = "snacks";      // groceries are gone
     clearInterval(Shop.spin);
     const sv = G.save, bagN = Object.values(sv.bag || {}).reduce((a, b) => a + b, 0) + Object.values(sv.decorBag || {}).reduce((a, b) => a + b, 0);
-    const tabs = ph ? [["snacks", Phone.em("i_cookie"), "Snacks"], ["decor", Phone.em("plant"), "Decoration"], ["outfits", Phone.em("shirt"), "Outfits"], ["bag", Phone.em("backpack"), "Inventory", bagN || ""]]
-      : [["snacks", "🍪", "Snacks & drinks"], ["groceries", "🧺", "Groceries"], ["outfits", "👕", "Outfits"], ["bag", "🎒", "Inventory", bagN || ""]];
+    const tabs = ph ? [["snacks", Phone.em("i_banana"), "Food"], ["decor", Phone.em("plant"), "Decoration"], ["outfits", Phone.em("shirt"), "Outfits"], ["bag", Phone.em("backpack"), "Bag", bagN || ""]]
+      : [["snacks", "🍌", "Food"], ["outfits", "👕", "Outfits"], ["bag", "🎒", "Bag", bagN || ""]];
     if (!tabs.some((x) => x[0] === Shop.tab)) Shop.tab = "snacks";
-    if (ph) Fresh.seen("shop:groceries:");
+    Fresh.seen("shop:groceries:");
     if (ph && Shop.tab === "decor" && Shop.shownTab !== "decor") Shop.hold.clear();
     Shop.shownTab = Shop.tab;
-    const sub = { snacks: "A quick bite or a drink. Lunch is what really fills you up. Water is free at the machines.", drinks: "A boost of energy or speed. Water is free at the machines.", groceries: "Stock the office kitchen. Some work right away.",
-      decor: "Every item you place adds +1% pay (up to +20%).", luxe: "One of each. They pay you back while they stand in the office.", outfits: "Mix and match: put anything on anyone.", bag: "Everything you own." }[Shop.tab];
+    const sub = { snacks: "Snacks fill you up a bit. Drinks make you faster.",
+      decor: "Every item you place adds +1% pay (up to +20%).", luxe: "One of each. They pay you back while they stand in the office.", outfits: "Mix and match: put anything on anyone.", bag: "Your things. Use them any time." }[Shop.tab];
     UI.win({ icon: "🛒", title: "Zeko's Shop", sub, theme: "t-shop", tabs: Fresh.tabs("shop", tabs).map((x) => ph && x[0] === "decor" ? [x[0], x[1], x[2], (Shop.tab !== "decor" && Fresh.count("office:")) || ""] : x), tab: Shop.tab, onTab: (k) => Shop.open(k), onClose: () => clearInterval(Shop.spin) });
     Shop.renderTab(UI.body());
   },
@@ -325,7 +331,6 @@ const Shop = {
   // ⭐ deal of the day: one unlocked item at −30% (the same one all day)
   deal() {
     const sv = G.save, list = [
-      ...SNACKS.filter((x) => x.price > 0 && x.cat !== "boost" && x.cat !== "grocery" && sv.day >= x.day).map((x) => ({ key: x.id })),
       ...Shop.data.decor.filter((d) => sv.day >= d.day).map((d) => ({ key: "decor:" + d.id })),
     ];
     return list.length ? list[(sv.day * 7 + 3) % list.length] : null;
@@ -368,11 +373,16 @@ const Shop = {
     return `<div class="duo">${b}${use}</div>`;
   },
   pill(t, k = "") { return `<i class="pill ${k}">${t}</i>`; },
+  fxShort(fx) {                      // the Food tab: one short line
+    if (fx.hunger && !fx.sugar) return `🍔 +${fx.hunger}`;
+    return `👟 ${fx.sugar}s${fx.focus ? " + focus" : ""}`;
+  },
   fxText(fx) {                       // never more than two short lines
     const p = [], q = [];
     if (fx.hunger) { p.push(`🍔 +${fx.hunger} hunger`); q.push(`🍔 +${fx.hunger}`); }
     if (fx.energy) { p.push(`⚡ +${fx.energy} energy`); q.push(`⚡ +${fx.energy}`); }
     if (fx.sugar) { p.push(`👟 Faster for ${fx.sugar}s`); q.push(`👟 Faster for ${fx.sugar}s`); }
+    if (fx.focus) { p.push(`🎯 More time in tasks`); q.push(`🎯 Focus`); }
     if (fx.chill) { p.push(`💧 Slower thirst`); q.push(`💧 Slower thirst`); }
     const lines = p.length <= 2 ? p : [q.slice(0, -1).join(" "), q[q.length - 1]];
     return lines.map((x) => `<span>${x}</span>`).join("");
@@ -396,8 +406,14 @@ const Shop = {
       const why = sv.day < sx.day ? `🔒 Day ${sx.day}` : sx.buff && !(G.today.buff || {})[sx.id] ? Boost.useless(sx.buff[0]) : "";
       return Shop.card({ pic: Shop.pic(sx), name: sx.name, line: sx.fx ? Shop.fxText(sx.fx) : sx.note, act, locked: !!why, lockText: why, count: have, cls: sx.buff && left <= 0 ? "owned" : "", ribbon: Shop.ribbonFor(sx.id, sx.day), fresh: isNew(sx.id) && !why });
     };
-    if (t === "snacks") body.innerHTML = grid(SNACKS.filter((x) => x.cat === "snack" || x.cat === "drink").sort(open1st).map(stockCard));
-    else if (t === "groceries") body.innerHTML = grid(SNACKS.filter((x) => x.cat === "grocery").sort(open1st).map(stockCard));
+    const foodCard = (x) => {
+      const have = sv.bag[x.id] || 0, c = Prog.cost(x.price);
+      const buy = `<button class="sbuy" data-buy="${x.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`;
+      const act = have ? `<div class="duo">${buy}<button class="suse" data-use="${x.id}">${x.cat === "drink" ? "Drink" : "Eat"}</button></div>` : buy;
+      return Shop.card({ pic: Shop.pic(x), name: x.name, line: `<span class="fd-fx">${Shop.fxShort(x.fx)}</span>`, act, count: have, cls: "fd" });
+    };
+    const shelf = (cat, title, what) => `<section class="fd-sec"><h4>${title}<small>${what}</small></h4>${grid(SNACKS.filter((x) => x.cat === cat && !x.old).map(foodCard))}</section>`;
+    if (t === "snacks") body.innerHTML = shelf("snack", "Snacks", "fill you up a bit") + shelf("drink", "Drinks", "walk faster for a while") + `<p class="fd-note">Lunch fills you up all the way. Water is free.</p>`;
     else if (t === "boosts") body.innerHTML = `<div class="hintline"><span>Today only. Each boost lasts until the office closes. Prices follow what you earned yesterday.</span></div>` + grid(SNACKS.filter((x) => x.cat === "boost").sort(open1st).map(stockCard));
     else if (t === "decor" && onPhone() && !Office.filling) return Office.fill(body, "decor", true);      // a phone: the whole Decor list, with its search and filters
     else if (t === "decor") {
@@ -435,20 +451,16 @@ const Shop = {
 
   // ---------------------------------------------------------------- your stuff: picture tiles, very little text
   renderBag(body) {
-    const sv = G.save;
-    const tile = (pic, count, label, btn) => `<div class="btile"><div class="bt-pic">${pic}${count != null ? `<b class="cnt">${count}</b>` : ""}</div><div class="bt-label">${label}</div>${btn || ""}</div>`;
-    const decor = Object.entries(sv.decorBag).filter(([, n]) => n > 0);
-    const snacks = SNACKS.filter((s) => (sv.bag[s.id] || 0) > 0 && s.fx);
-    const sec = (title, tiles, empty) => `<div class="ssec"><h4>${title}</h4><div class="btiles">${tiles.length ? tiles.join("") : `<div class="bt-empty">${empty}</div>`}</div></div>`;
-    body.innerHTML = sec("🪴 Decor", [
-      ...decor.map(([id, n]) => tile(`<img src="${Shop.img[id].src}">`, n, Shop.decorDef(id).name, `<button class="suse" data-place="${id}">Place</button>`)),
-    ], "Nothing here") +
-      sec("🍫 Snacks & drinks", [...(Shop.lunchHere() ? [tile(Shop.pic(Shop.lunchFood()), 1, "Lunch", `<button class="suse" data-use="lunch">Eat</button>`)] : []), ...snacks.map((s) => tile(Shop.pic(s), sv.bag[s.id], s.name, `<button class="suse" data-use="${s.id}">${s.cat === "drink" ? "Drink" : "Eat"}</button>`))], "Nothing here") +
-      sec("🎁 Other", [
-        ...((sv.bag.jug || 0) ? [tile("🫙", sv.bag.jug, "For a water machine")] : []),
-        ...(sv.kitchenSnacks ? [tile("🍎", sv.kitchenSnacks, "In the kitchen")] : []),
-        ...((sv.bag.treats || 0) ? [tile("🐟", sv.bag.treats, "Cat treats", `<button class="suse" data-use="treats">Use</button>`)] : []),
-      ], "Nothing here");
+    const sv = G.save, ph = onPhone();
+    const tile = (pic, count, label, btn) => `<div class="btile"><div class="bt-pic">${pic}${count > 1 ? `<b class="cnt">${count}</b>` : ""}</div><div class="bt-label">${label}</div>${btn}</div>`;
+    const food = SNACKS.filter((s) => (sv.bag[s.id] || 0) > 0 && s.fx);
+    const tiles = [
+      ...(Shop.lunchHere() ? [tile(Shop.pic(Shop.lunchFood()), 1, "Lunch", `<button class="suse" data-use="lunch">Eat</button>`)] : []),
+      ...food.map((s) => tile(Shop.pic(s), sv.bag[s.id], s.name, `<button class="suse" data-use="${s.id}">${s.cat === "drink" ? "Drink" : "Eat"}</button>`)),
+      ...((sv.bag.treats || 0) ? [tile(ph && Shop.ICONS.i_treats ? Shop.icon("i_treats") : "🐟", sv.bag.treats, "Cat treats", `<button class="suse" data-use="treats">Use</button>`)] : []),
+      ...Object.entries(sv.decorBag || {}).filter(([id, n]) => n > 0 && Shop.img[id] && Shop.decorDef(id)).map(([id, n]) => tile(`<img src="${Shop.img[id].src}">`, n, Shop.decorDef(id).name, `<button class="suse" data-place="${id}">Place</button>`)),
+    ];
+    body.innerHTML = tiles.length ? `<div class="btiles">${tiles.join("")}</div>` : `<p class="empty-note bag-empty">Your bag is empty.<br><small>What you buy waits here until you use it.</small></p>`;
   },
 
   buy(key) {
@@ -471,7 +483,7 @@ const Shop = {
       if ((G.today.stock[s.id] || 0) >= s.stock || (s.id === "cigs" && Shop.cigsWait()) || (s.buff && Boost.useless(s.buff[0])) || (s.id === "jug" && (sv.bag.jug || 0) >= 1) || !pay(Shop.boostPrice(s))) return;
       G.today.stock[s.id] = (G.today.stock[s.id] || 0) + 1;
       if (s.id === "cigs") G.today.cigsNext = G.clock + 120;          // the next pack: 2 office hours later
-      if (s.cat === "grocery") Shop.grocery(s);
+      if (s.cat === "grocery") Shop.grocery(s);      // (none are sold any more)
       else if (s.id === "cigs") Shop.lightUp();
       else if (s.buff) { (G.today.buff = G.today.buff || {})[s.id] = true; sfx("done"); note(`${s.icon} <b>${s.name}</b>: ${boostText(s.buff[0], s.buff[1])} for the rest of today.`); }
       else {
@@ -486,7 +498,7 @@ const Shop = {
     if (s.id === "groceries") { sv.kitchenSnacks += 4; toast("🍎 Fruit bowl on the kitchen table: 4 free snacks."); }
     else if (s.id === "snackbox") { sv.kitchenSnacks += 10; toast("📦 Snack box on the kitchen table: 10 free snacks."); }
     else if (s.id === "ice") { G.chill = 180; floatText(P.x, P.y - 200, "🧊 💧 slower"); toast("🧊 Ice in the water: it drains slower for 3 minutes."); }
-    else if (s.id === "beans") { const e0 = G.energy; G.energy = Math.min(100, G.energy + 30); floatText(P.x, P.y - 200, `☕ +${Math.round(G.energy - e0)} ⚡`); }
+    else if (s.id === "beans") pep(120, 60);
     else if (s.id === "milk") { const h0 = G.hunger; G.hunger = Math.max(G.hunger, Math.min(SNACK_CAP, G.hunger + 15)); floatText(P.x, P.y - 200, G.hunger > h0 ? `🥣 +${Math.round(G.hunger - h0)} 🍔` : "🥣 needs real food"); }
     sfx("ok");
   },
@@ -504,13 +516,12 @@ const Shop = {
       const h0 = G.hunger, e0 = G.energy, bits = [];
       if (fx.hunger) G.hunger = Math.max(G.hunger, Math.min(SNACK_CAP, G.hunger + fx.hunger));   // a snack is not lunch
       if (fx.energy) G.energy = Math.min(100, G.energy + fx.energy);
-      if (fx.sugar) G.sugar = fx.sugar;
-      if (fx.chill) G.chill = fx.chill;
+      if (fx.sugar) G.sugar = Math.max(G.sugar || 0, fx.sugar);
+      if (fx.focus) G.focus = Math.max(G.focus || 0, fx.focus);
       if (G.hunger - h0 >= 1) bits.push(`+${Math.round(G.hunger - h0)} 🍔`); else if (fx.hunger && h0 >= SNACK_CAP) bits.push("🍔 needs real food");
       if (G.energy - e0 >= 1) bits.push(`+${Math.round(G.energy - e0)} ⚡`);
-      if (fx.sugar) bits.push("👟 speed"); if (fx.chill) bits.push("💧 slower thirst");
+      if (fx.sugar) bits.push(fx.focus ? "👟 speed + focus" : "👟 speed");
       floatText(G.player.x, G.player.y - 210, `${s.icon} ${bits.join("  ")}`);
-      if (fx.energy) checkTired();
     }
     saveProgress(); updateHUD(); Shop.refresh();
   },
@@ -542,7 +553,7 @@ const Shop = {
       buttons: [{ label: starving ? "Okay okay, let's order! 🍕" : "Yes, let's order 🍕", value: true, cls: "green" }, { label: "Order later", value: false, cls: "secondary" }] });
     if (v) Shop.foodMenu(); else Shop.laterHint();
   },
-  laterHint() { toast("🛵 No rush — tap <b>Volt</b> on the left whenever you're ready to order."); },
+  laterHint() { toast("🍔 No rush. Tap <b>Lunch</b> whenever you're ready to order."); },
   goToDeni() {
     G.wantFood = true;
     const d = G.npc.Deni, sp = d && d.state !== "sit" ? { x: d.x, y: d.y } : { x: G.world.npcs.Deni.talk[0], y: G.world.npcs.Deni.talk[1] };
@@ -552,12 +563,12 @@ const Shop = {
   foodButton() { return Shop.foodMenu(); },
   woltToggle() {
     const sv = G.save; sv.woltOff = !sv.woltOff; sfx("pop"); saveProgress(); Shop.renderDock();
-    toast(sv.woltOff ? "🛵 Volt+ auto-order is <b>off</b>." : "🛵 Volt+ auto-order is <b>on</b>.");
+    toast(sv.woltOff ? "🍔 Auto lunch is <b>off</b>." : "🍔 Auto lunch is <b>on</b>.");
   },
   woltPlus() {                         // Volt Premium owned: the dock button shows what you have, with an on / off switch
     const sv = G.save, on = !sv.woltOff, busy = Shop.busyLunch(), isDeni = sv.char === "Deni";
-    const card = UI.win({ icon: "", title: `<span class="wp-logo"><img class="wolt-logo" src="assets/ui/volt_text.png?v=1" alt="Volt"><b>+</b></span>`, sub: "Premium", theme: "t-food t-woltp", fixed: false, wide: false,
-      body: `<div class="wp-card"><div class="sv-art"><span>⭐</span></div><div class="wp-txt"><b>You have Volt Premium</b>
+    const card = UI.win({ icon: "", title: "Auto Lunch", sub: "Lunch orders itself.", theme: "t-food", fixed: false, wide: false,
+      body: `<div class="wp-card"><div class="sv-art"><span>⭐</span></div><div class="wp-txt"><b>You have Auto Lunch</b>
           <small>${isDeni ? "You order" : "Deni orders"} the best food for everyone when the team is half hungry. Nothing to pick.</small></div></div>
         <div class="wp-row ${on ? "on" : ""}"><span>Auto-order lunch</span><button class="sv-tog big ${on ? "on" : ""}" data-wolt><i></i>${on ? "On" : "Off"}</button></div>
         ${busy ? `<div class="hintline"><span>${busy}</span></div>` : ""}
@@ -577,10 +588,10 @@ const Shop = {
         <div class="fd-ic">${Shop.pic(f)}</div><b class="fd-name">${f.name}</b>${ph ? fx(f) + (locked ? `<span class="fd-lock">🔒 Day ${f.day}</span>` : "") : `<small class="fd-line">${locked ? `🔒 Day ${f.day}` : f.short}</small>`}
         ${locked ? "" : `<div class="fd-act">${Shop.priceBtn("food:" + f.id, f.price, f.day, !!busy)}</div>`}</div>`;
     }).join("")}</div>`;
-    const wp = Agency.has("lunch"), on = !sv.woltOff;           // Volt Premium: same menu, Volt+ on top, the auto-order switch on the right
-    const card = UI.win({ icon: "", title: wp ? `<span class="wp-logo"><img class="wolt-logo" src="assets/ui/volt_text.png?v=1" alt="Volt"><b>+</b></span>` : `<img class="wolt-logo" src="assets/ui/volt_text.png?v=1" alt="Volt">`,
+    const wp = Agency.has("lunch"), on = !sv.woltOff;           // Auto Lunch: same menu, the auto-order switch on top
+    const card = UI.win({ icon: "", title: "Lunch",
       sub: wp ? (on ? `Auto-orders the best food when the team is half hungry. You're ${Math.round(G.hunger)}% full.` : `Auto-order is off. You're ${Math.round(G.hunger)}% full.`) : `${isDeni ? "You order" : "Deni orders"} for the whole team. You're ${Math.round(G.hunger)}% full.`,
-      theme: "t-food" + (wp ? " t-woltp" : ""), fixed: true,
+      theme: "t-food", fixed: true,
       extra: wp && !ph ? `<div class="wp-sw"><small>Auto-order</small><button class="sv-tog ${on ? "on" : ""}" data-wolt><i></i>${on ? "On" : "Off"}</button></div>` : "",
       body: (wp && ph ? `<div class="wp-row ${on ? "on" : ""}"><span>Auto-order lunch</span><button class="sv-tog ${on ? "on" : ""}" data-wolt><i></i>${on ? "On" : "Off"}</button></div>` : "") + (busy ? `<div class="hintline"><span>${busy}</span></div>` : "") + body });
     const tg = card.querySelector("[data-wolt]"); if (tg) tg.onclick = () => { Shop.woltToggle(); Shop.foodMenu(); };
@@ -794,7 +805,7 @@ const Shop = {
     if (it.kind === "shop:pickup") return Shop.pickUpFood();
     if (it.kind === "shop:here") return Shop.eatHere();
     if (it.kind === "shop:luxe") return Luxe.play(it.o);
-    if (it.kind === "shop:eat") return Shop.lunchOpen().ok ? Shop.sitAndEat() : say("🍽️ Let's wait for everyone");
+    if (it.kind === "shop:eat") return Shop.sitAndEat();
     if (it.kind === "shop:wait") { if (G.sitting) return say("🍽️ Waiting for everyone…"); return Shop.sitAndWait(); }
     if (it.kind === "shop:stool") { G.sitting = { where: "stool", stool: it.i }; G.keys = {}; G.guide = null; sfx("ok"); return; }
     if (it.kind === "shop:snack") {
@@ -802,7 +813,7 @@ const Shop = {
       floatText(G.player.x, G.player.y - 210, G.hunger > h0 ? `🍎 +${Math.round(G.hunger - h0)} 🍔` : "🍎 needs real food"); saveProgress(); return;
     }
     if (it.kind === "shop:pet") { G.cat.hearts = 2; G.cat.state = "sit"; G.cat.until = G.time + 4; G.cat.path = []; sfx("ok"); Prog.ev("pet");
-      if (G.time > (G.cat.petAt || 0)) { G.cat.petAt = G.time + 45; G.energy = Math.min(100, G.energy + 10); floatText(G.player.x, G.player.y - 200, "🐈 +10 ⚡", "#fff8ef"); }
+      if (G.time > (G.cat.petAt || 0)) { G.cat.petAt = G.time + 45; pep(20); }
       return say(pick(["🐈 Nona purrs 💜", "🐈 Nona headbutts your hand.", "🐈 Mrrrp!", "🐈 Nona slow-blinks at you. That's love."])); }
   },
   // talking to a teammate: lunch orders with Deni, cigarettes for Gimi & Edin. Returns true if it handled the talk.
@@ -1128,7 +1139,7 @@ const Shop = {
         ctx.fillStyle = "#f4efe4"; ctx.strokeStyle = "#2b2230"; ctx.lineWidth = 2.5 * s;
         ctx.beginPath(); ctx.ellipse(bx, by + 6 * s, 28 * s, 8 * s, 0, 0, Math.PI); ctx.fill(); ctx.stroke();
       }
-    }, over: () => { if (l && l.ready && !l.eaten && !G.eating && G.state === "play" && Shop.lunchOpen().ok) marker(TABLE_MID.x, 400, "eat", t); } });
+    }, over: () => { if (l && l.ready && !l.eaten && !G.eating && G.state === "play") marker(TABLE_MID.x, 400, "eat", t); } });
     const c = G.courier;
     if (c && c.state !== "coming") list.push({ y: c.y, draw: () => {
       drawShadow(c.x, c.y);
@@ -1194,25 +1205,23 @@ const Shop = {
     const steps = onPhone() ? [
       { el: null, text: "First client done! 🎉<br>That unlocked your <b>buttons</b>. Ten seconds and you know them all." },
       { el: "#btn-shop", text: "<b>Shop</b><br>Snacks, drinks, outfits, and everything to decorate the office." },
-      { el: "#btn-food", text: isDeni ? "<b>Volt</b> 🛵<br>You're our food guy: order lunch for everyone here. A full team earns more." : "<b>Volt</b> 🛵<br>Lunch for the whole team. A full team earns more." },
+      { el: "#btn-food", text: isDeni ? "<b>Lunch</b> 🍔<br>You're our food guy: order lunch for everyone here. A full team earns more." : "<b>Lunch</b> 🍔<br>Lunch for the whole team. A full team earns more." },
       { el: "#btn-agency", text: "<b>Perks</b> 🚀<br>Spend money to make more money: a stronger team, bigger clients, and a <b>Money Printer</b> that pays you while you're away." },
       { el: "#btn-jobs", text: "<b>Jobs</b> 📋<br>Small goals for today. Finish them and open a chest 🎁" },
       { el: "#hud-me", text: "<b>You</b><br>Your money and your level." },
       { el: "#btn-road", text: "<b>Agency Road</b><br>A reward waits at every level. Tap to see what's next." },
-      { el: "#hud-need", text: "<b>Your bar</b><br>Energy, water and food in one. The icon shows what you need: ⚡ the couch, 💧 a water machine, 🍔 a snack or lunch." },
-      { el: "#hud .clock", text: "<b>Today</b> ☀️<br>The day ends at 18:00. Serve your clients before then." },
+      { el: "#hud-need", text: "<b>Your food bar</b> 🍔<br>It drops while you work. Snacks top it up, lunch fills it. Empty means you slow down." },
+      { el: "#hud .clock", text: "<b>Today</b> ☀️<br>The day ends at 18:00. More clients, more stars: you can always replay a day later." },
       { el: null, text: "That's all. New things unlock every day.<br>Go make some money! 💸" },
     ] : [
       { el: null, text: onPhone() ? "First client done! 🎉<br>That unlocks the buttons at the bottom. Let me show you what's what." : "First client done! 🎉<br>That unlocks your toolbar on the left. Let me show you what's what." },
       { el: "#btn-shop", text: "This is <b>Zeko's Shop</b>: snacks, drinks, groceries and outfits." },
-      { el: "#btn-food", text: isDeni ? "This is <b>Volt</b>. When everyone's hungry, you're our food guy: <b>order lunch</b> here." : "This is <b>Volt</b>. <b>Deni</b> orders lunch for everyone from here. Better food, better day." },
+      { el: "#btn-food", text: isDeni ? "This is <b>Lunch</b>. When everyone's hungry, you're our food guy: <b>order lunch</b> here." : "This is <b>Lunch</b>. <b>Deni</b> orders lunch for everyone from here. Better food, better day." },
       { el: "#btn-jobs", text: "<b>Jobs</b> are small goals for today and this week. Finish them for chests 🎁" },
       { el: "#btn-agency", text: "<b>Perks</b> grow the agency: a faster team, better desks, more clients. Buy once, they work by themselves." },
       { el: "#btn-office", text: "<b>Decor</b> is everything for the office: plants, luxe stuff, wall art, floors and walls." },
       { el: "#btn-road", text: "The <b>Agency Road</b> shows your level. Every level up brings a reward." },
-      { el: "#hud .energy:not(.water):not(.hunger)", text: "⚡ <b>Energy</b> drops while you work. Coffee or the couch fills it up." },
-      { el: ".energy.water", text: "💧 <b>Water</b>: drink at the water machines." },
-      { el: ".energy.hunger", text: "🍔 <b>Food</b>: snacks from Zeko's help a bit, lunch from Volt fills you up." },
+      { el: ".energy.hunger", text: "🍔 <b>Food</b>: snacks from Zeko's help a bit, lunch fills you up." },
       { el: null, text: "New stuff unlocks every day. Spend wisely! 💸" },
     ];
     const modal = $("#modal");

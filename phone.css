@@ -849,7 +849,7 @@ body.phone .ribbon.sale, body.phone .ribbon.rt { left: auto; right: -2px; border
 /* Boosts: what a boost is */
 body.phone .bst-info { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 12px; background: #f1ebff; border: 2px solid #cbbcf2; border-radius: 14px; }
 body.phone .bst-info .ic-tile { flex: none; width: 42px; height: 42px; }
-body.phone .bst-info span { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+body.phone .bst-info > span:not(.ic-tile) { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 body.phone .bst-info b { font-size: 15px; line-height: 1.1; color: #2b2230; }
 body.phone .bst-info small { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: #5e5266; }
 
@@ -1136,3 +1136,182 @@ body.phone #hud-need { padding: 0 7px 0 6px; }
   body.phone .m2-pool { gap: 6px; }
   body.phone .mg-body { gap: 10px; padding-top: 10px; padding-bottom: 10px; }
 }
+
+/* day end on phone: pixel stars */
+body.phone .de-stars i { width: 34px; height: 34px; display: grid; opacity: .3; filter: grayscale(1); text-shadow: none; }
+body.phone .de-stars i.on { opacity: 1; filter: none; }
+body.phone .de-stars .dk-ic { width: 100%; height: 100%; }
+
+/* v229: the sky map on a phone */
+body.phone .sk-tabs button { font-size: 14px; padding: 8px 14px; }
+
+/* v236: a teammate's next level keeps its one-line detail (works alone / new desk) */
+body.phone .wnd .mg2.crew .lvls li.nx > span small { display: block; font-size: 11px; }
+
+/* v236: Decor shelves on a phone: one row that scrolls sideways */
+body.phone .dbar { top: -10px; margin: -10px -10px 8px; padding: 8px 10px; gap: 8px; }
+body.phone .dbar .dchips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 3px; }
+body.phone .dbar .dchips::-webkit-scrollbar { display: none; }
+body.phone .dchip2 { font-size: 12px; padding: 4px 10px 4px 7px; gap: 5px; }
+body.phone .dmove2 { align-self: center; padding: 5px 9px; font-size: 12px; }
+body.phone .dmove2 span { display: none; }
+body.phone .dsay { font-size: 12px; margin-bottom: 8px; }
+body.phone .dfx { font-size: 11px; }
+body.phone .dbar .dchips { margin: 0; padding: 0 0 3px; }
+body.phone .dshelf .c2-line { height: auto; min-height: 28px; overflow: visible; }
+
+/* v239: the teammate cards on a phone: one per row */
+body.phone .cw-grid { grid-template-columns: 1fr; gap: 12px; }
+body.phone .cw-top { padding: 10px 12px; gap: 10px; }
+body.phone .cw-face { width: 50px; height: 50px; border-radius: 12px; }
+body.phone .cw-id b { font-size: 18px; }
+body.phone .cw-id small { font-size: 11px; }
+body.phone .cw-pay b { font-size: 18px; }
+body.phone .cw-body { padding: 10px 12px 12px; gap: 9px; }
+body.phone .cw-tags span { font-size: 11px; padding: 2px 8px; }
+body.phone .cw-next b { font-size: 14px; }
+body.phone .cw-next span { font-size: 11px; }
+body.phone .cw .cw-buy { font-size: 14px; padding: 9px; }
+body.phone .wnd .lv-n { padding-left: 10.5px; padding-right: 7.5px; }
+
+/* v244 */
+body.phone .dchip2.txt { min-height: 28px; padding-left: 12px; padding-right: 12px; }
+body.phone .dshelf > h4 { font-size: 16px; }
+
+/* v245 ---------------------------------------------------------------- */
+body.phone .me-rank { display: inline; font-size: 0; }
+body.phone .me-rank::before { content: attr(data-day); font-size: 11px; }
+body.phone .wnd .win-ic.dock.agency { background: #8a5cf6; }
+body.phone .wnd .win-ic.dock.food { background: #f08a24; }
+body.phone .dock-btn.sq.food .auto { bottom: -6px; font-size: 8px; padding: 2px 4px; }
+/* the client chip: how far along (2/4), then the time left */
+body.phone .pcard.chip .pc-prog { font-style: normal; font-size: 10.5px; font-weight: 800; line-height: 1; color: #5b3bb0; background: #efe8ff; border-radius: 6px; padding: 3px 5px; white-space: nowrap; }
+body.phone .pcard.chip .pc-st.mona { color: #5631b0; }
+/* the action row: your step and the radio side by side; what's right here sits on top of them */
+body.phone #acts { flex-direction: column; align-items: center; gap: 8px; }
+body.phone #acts .ar-up, body.phone #acts .ar-row { display: flex; justify-content: center; gap: 8px; max-width: 100%; pointer-events: none; }
+body.phone .act.radio { flex: none; width: 48px; padding: 0; background: #ffd23f; }
+body.phone .act.radio .dk-ic { width: 26px; height: 26px; }
+body.phone .act.radio.off { background: #efe3b0; }
+body.phone .act.radio.off .dk-ic { opacity: .45; }
+body.phone .act.radio i { right: -8px; top: -9px; }
+/* outfits: the dark showcase room again. A lamp, a soft cone of light, a wall, a floor, the person on a little stage */
+body.phone .o3.ph3 .of-show, body.phone .o3.ph3 .of-show.final {
+  background:
+    linear-gradient(transparent calc(100% - 74px), #3a3048 calc(100% - 74px), #3a3048 calc(100% - 71px), #17131e calc(100% - 71px)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 3px, transparent 3px 48px),
+    linear-gradient(#2a2236, #1d1826); }
+body.phone .o3.ph3 .of-show::before { content: ""; position: absolute; left: 50%; top: 0; width: 54px; height: 8px; transform: translateX(-50%); background: #4a3f5c; border-radius: 0 0 8px 8px; box-shadow: 0 3px 0 #120f17; z-index: 1; }
+body.phone .o3.ph3 .of-show::after { content: ""; position: absolute; left: 0; right: 0; top: 8px; bottom: 50px; background: rgba(255,244,214,.07); clip-path: polygon(44% 0, 56% 0, 82% 100%, 18% 100%); pointer-events: none; }
+body.phone .o3.ph3 .of-show.final::after { background: rgba(255,210,90,.11); }
+body.phone .o3.ph3 .of-mirror::before { bottom: 40px; width: 190px; height: 190px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 4px rgba(255,255,255,.06); }
+body.phone .o3.ph3 .of-show.final .of-mirror::before { background: rgba(255,210,90,.08); box-shadow: inset 0 0 0 4px rgba(255,210,90,.12); }
+body.phone .o3.ph3 .of-mirror::after { background: #4a3f63; box-shadow: 0 5px 0 #2c2540; }
+body.phone .o3.ph3 .of-mirror .o3-model { z-index: 2; }
+body.phone .dock-btn.sq.food i.auto { top: auto; right: auto; width: auto; height: auto; bottom: -6px; font-size: 8px; }
+/* diamond pieces: an icy stage instead of the gold one */
+body.phone .o3.ph3 .of-show.final.ice::after { background: rgba(170,225,255,.11); }
+body.phone .o3.ph3 .of-show.final.ice .of-mirror::before { background: rgba(170,225,255,.08); box-shadow: inset 0 0 0 4px rgba(170,225,255,.14); }
+body.phone .o3.ph3 .of-show.final.ice .of-mirror::after { background: #8fd0f0; box-shadow: 0 5px 0 #4f9cc4; }
+
+/* v247: chip progress in the chip's own colours */
+body.phone .pcard.chip .pc-prog { color: inherit; background: rgba(43,34,48,.08); }
+body.phone .pcard.chip .pc-st.mona { color: #7a6f80; }
+/* v247: nothing to do, the team is on it: the main button stays, quiet */
+body.phone .act.main.wait { background: #ece6f6; color: #5b5266; }
+body.phone .act.main.wait img { opacity: .9; }
+/* v247: the Move button in Decor is a true square */
+body.phone .dmove2 { flex: none; width: 34px; height: 34px; box-sizing: border-box; padding: 0; display: grid; place-items: center; align-self: center; }
+body.phone .dmove2 .dk-ic { width: 20px; height: auto; display: block; }
+/* v247: day complete: bold coloured tiles instead of a white box */
+body.phone .de-sum { gap: 12px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+body.phone .de-hero, body.phone .de-stat, body.phone .de-stat.met { position: relative; overflow: hidden; color: #fff; border: 3px solid #0d0a10; box-shadow: 0 5px 0 #0d0a10; animation: starPop .45s backwards; }
+body.phone .de-hero { padding: 14px 16px; border-radius: 20px; background: linear-gradient(135deg, #5fd38a, #1f9d57); animation-delay: .5s; }
+body.phone .de-hero b { font-size: 26px; color: #fff; text-shadow: 0 3px 0 #0d5c33; }
+body.phone .de-hero small { color: #eafff1; font-size: 13px; }
+body.phone .de-stat, body.phone .de-stat.met { padding: 12px 10px; border-radius: 18px; background: linear-gradient(135deg, #7cc0ff, #2f6fe0); animation-delay: .65s; }
+body.phone .de-stat + .de-stat, body.phone .de-stat.met + .de-stat { background: linear-gradient(135deg, #cfa4ff, #7a3fe0); animation-delay: .8s; }
+body.phone .de-stat b { color: #fff; text-shadow: 0 2px 0 rgba(13,10,16,.4); }
+body.phone .de-stat b.st { color: #ffd23f; }
+body.phone .de-stat small { color: rgba(255,255,255,.92); }
+body.phone .de-stat em { top: 6px; right: 6px; }
+body.phone .de-stat { overflow: visible; }
+body.phone .de-hero::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); animation: deShine 3.6s 1.9s infinite; pointer-events: none; }
+body.phone #dayend.ph .de-lv { padding: 10px 14px; background: #2b2240; border: 3px solid #0d0a10; border-radius: 999px; box-shadow: 0 4px 0 #0d0a10; }
+body.phone #dayend.ph .de-lvbar { height: 14px; background: rgba(255,255,255,.14); }
+body.phone #dayend.ph .de-lvbar i { background: linear-gradient(#ffe48a, #ffc93c); }
+body.phone #dayend.ph #e-next { max-width: none; font-size: 19px; padding: 14px; }
+/* v247: the outfit showcase is a real room (a dark boutique, spotlight on a velvet stage) */
+body.phone .o3.ph3 .of-show, body.phone .o3.ph3 .of-show.final { background: #1d1826 url(assets/ui/showroom.jpg?v=1) center var(--room-y, 100%) / 100% auto no-repeat; }
+body.phone .o3.ph3 .of-show::before, body.phone .o3.ph3 .of-mirror::before, body.phone .o3.ph3 .of-mirror::after { display: none; }
+body.phone .o3.ph3 .of-show::after { content: none; }
+body.phone .o3.ph3 .of-show.final::after { content: ""; display: block; position: absolute; inset: 0; clip-path: none; background: rgba(255,196,70,.14); pointer-events: none; }
+body.phone .o3.ph3 .of-show.final.ice::after { background: rgba(150,215,255,.16); }
+body.phone .o3.ph3 .of-mirror, body.phone .o3.ph3 .of-show.final .of-mirror { padding-bottom: 58px; }
+body.phone .o3.ph3 .of-show, body.phone .o3.ph3 .of-show.final { background-position: center bottom calc(142px - 24.77vw); }
+/* v248: outfits: the panel under the room is the same dark plum, gold instead of green */
+body.phone .win-body:has(> .o3.ph3) { background: #2a2236; }
+body.phone .o3.ph3 .of-info { background: #2a2236; border-top-color: #120f17; color: #fff; }
+body.phone .o3.ph3 .of-info .of-who { color: #b9a8d6; }
+body.phone .o3.ph3 .of-info .o3-name { color: #fff; }
+body.phone .o3.ph3 .of-info .o3-wear { background: #ffd23f; color: #2b2230; border-color: #120f17; text-shadow: none; }
+body.phone .o3.ph3 .of-info .o3-why { color: #d9cdee; background: #3a3048; border-color: #120f17; }
+body.phone .o3.ph3 .o3-pick { background: #2a2236; }
+body.phone .o3.ph3 .wr-slot { background: #3a3048; color: #e8defa; border-color: #120f17; box-shadow: 0 2px 0 #120f17; }
+body.phone .o3.ph3 .wr-slot.on { background: #ffd23f; color: #2b2230; }
+body.phone .o3.ph3 .wr-tile { border-color: #120f17; box-shadow: 0 3px 0 #120f17; }
+body.phone .o3.ph3 .wr-tile.on { background: #fff8e0; outline-color: #ffd23f; }
+body.phone .o3.ph3 .wr-on { background: #ffd23f; color: #2b2230; }
+/* v249: "Mona's on it" reads clearly: dark text on a soft pill, like the X/N progress */
+body.phone .pcard.chip .pc-st.mona { color: #2b2230; font-size: 10.5px; font-weight: 800; background: rgba(43,34,48,.1); border-radius: 6px; padding: 3px 6px; }
+body.phone .pcard.chip.vip .pc-st.mona, body.phone .pcard.chip.boss .pc-st.mona, body.phone .pcard.chip.diamond .pc-st.mona { background: rgba(255,255,255,.75); }
+/* v249: My stats: six equal rows, a plain sentence under each name */
+body.phone .sx-list { display: flex; flex-direction: column; gap: 8px; }
+body.phone .sx-r { display: flex; align-items: center; gap: 12px; min-height: 60px; box-sizing: border-box; padding: 10px 14px 10px 10px; background: #221a2b; border: 2px solid #3a2f47; border-radius: 14px; }
+body.phone .sx-r .ic-tile { flex: none; width: 38px; height: 38px; }
+body.phone .sx-r span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+body.phone .sx-r span b { font-size: 14px; line-height: 1; color: #fff; }
+body.phone .sx-r span small { font-size: 11.5px; font-weight: 600; line-height: 1.2; color: #b7aac6; }
+body.phone .sx-r em { flex: none; font-style: normal; font-family: 'Press Start 2P', monospace; font-size: 14px; line-height: 1; color: #7ee2a0; }
+body.phone .sx-r.zero em { color: #6d6278; }
+/* v249: the top card is just the day and your money: no % and no XP numbers */
+body.phone #hud-me #hud-xptxt { display: none; }
+/* v249: the end of the day is a sunset on phone too */
+body.phone #dayend.ph.de2on { background: linear-gradient(#251c45 0%, #5d2c74 38%, #c9506a 72%, #ff9d5c 100%); }
+body.phone #dayend .de2 #e-next, body.phone #nightfall .nf-card.mo2 #nf-go { width: auto; min-width: 230px; padding-left: 28px; padding-right: 28px; }
+
+/* v252: ping pong on a phone: the page is the game, the button sits at the bottom within thumb reach */
+body.phone #modal .card:has(> .mg-head) > .pp2 { flex: 1; min-height: 0; justify-content: center; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 14px); gap: 10px; }
+body.phone .pp2-p { width: 100%; max-width: 340px; }
+body.phone .pp2-hit { width: 100%; max-width: 340px; margin-top: 4px; }
+body.phone .pp2-t canvas { height: min(calc(var(--vh, 100vh) - 380px), 470px); }
+/* who to play: a grid, not one long column */
+body.phone .pick.opp { display: block; max-width: none; }
+body.phone .pick.opp h3 { text-align: center; font-size: 18px; }
+body.phone .pick.opp .pick-row { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+body.phone .pick.opp .pick-who { padding: 8px 2px 6px; gap: 4px; font-size: 12px; border-radius: 12px; }
+body.phone .pick.opp .pick-who img { width: 48px; height: 48px; }
+body.phone .pick.opp .actions { margin-top: 14px; }
+
+/* v252: the night and the morning over the office */
+body.phone #daybreak { bottom: auto; height: var(--vh, 100%); }
+body.phone .d3-stars i { width: 52px; }
+body.phone .d3-btn { min-width: 0; width: 100%; max-width: 300px; }
+body.phone .cw3-top { padding: 10px 12px; }
+body.phone .cw3-face { width: 50px; height: 50px; }
+body.phone .cw3-id b { font-size: 19px; }
+body.phone .cw3-cmp { padding: 9px 12px 2px; }
+body.phone .cw3-r { font-size: 12px; }
+body.phone .cw3-bar { padding: 11px 12px 2px; }
+body.phone .pick.opp .actions { justify-content: center; }
+body.phone .cw3-cmp { padding: 11px 12px 2px; column-gap: 8px; font-size: 12px; }
+body.phone .wnd .cw3 .cw3-buy { width: calc(100% - 24px); margin: 12px 12px 12px; padding: 12px; font-size: 13px; }
+body.phone .tj-top { padding: 12px; margin-bottom: 12px; }
+body.phone .tj-top > b { font-size: 16px; }
+body.phone .tj-seats { gap: 6px; }
+body.phone .seat small { font-size: 10px; }
+body.phone .tj-go { white-space: nowrap; }
+body.phone #modal .card:has(> .lv3) { background: none; border: 0; box-shadow: none; }
+
+/* v255 */
+body.phone #modal .card:has(> .lv4) { background: none; border: 0; box-shadow: none; }

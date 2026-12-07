@@ -1,0 +1,695 @@
+[
+{
+"lv": 2,
+"id": "mugs",
+"name": "Mug Tower",
+"w": 54,
+"h": 78
+},
+{
+"lv": 3,
+"id": "succulents",
+"name": "Succulent Trio",
+"w": 84,
+"h": 54
+},
+{
+"lv": 4,
+"id": "deskfan",
+"name": "Desk Fan",
+"w": 66,
+"h": 96
+},
+{
+"lv": 5,
+"id": "bookstack",
+"name": "Book Stack",
+"w": 66,
+"h": 78
+},
+{
+"lv": 6,
+"id": "snakeplant",
+"name": "Snake Plant",
+"w": 54,
+"h": 102
+},
+{
+"lv": 7,
+"id": "radio",
+"name": "Retro Radio",
+"w": 84,
+"h": 60
+},
+{
+"lv": 8,
+"id": "typewriter",
+"name": "Typewriter",
+"w": 84,
+"h": 66
+},
+{
+"lv": 9,
+"id": "coatrack",
+"name": "Coat Rack",
+"w": 66,
+"h": 144
+},
+{
+"lv": 10,
+"id": "bronzecup",
+"name": "Bronze Cup",
+"w": 72,
+"h": 114
+},
+{
+"lv": 11,
+"id": "sunflower",
+"name": "Sunflower Pot",
+"w": 66,
+"h": 126
+},
+{
+"lv": 12,
+"id": "umbrella",
+"name": "Umbrella Stand",
+"w": 60,
+"h": 108
+},
+{
+"lv": 13,
+"id": "gumball",
+"name": "Gumball Machine",
+"w": 66,
+"h": 126
+},
+{
+"lv": 14,
+"id": "easel",
+"name": "Painter's Easel",
+"w": 84,
+"h": 138
+},
+{
+"lv": 15,
+"id": "mirror",
+"name": "Gold Mirror",
+"w": 66,
+"h": 144
+},
+{
+"lv": 16,
+"id": "teacart",
+"name": "Tea Trolley",
+"w": 96,
+"h": 90
+},
+{
+"lv": 17,
+"id": "crate",
+"name": "Record Crate",
+"w": 78,
+"h": 72
+},
+{
+"lv": 18,
+"id": "eggchair",
+"name": "Egg Chair",
+"w": 102,
+"h": 138
+},
+{
+"lv": 19,
+"id": "skaterack",
+"name": "Skateboard Rack",
+"w": 90,
+"h": 132
+},
+{
+"lv": 20,
+"id": "silvercup",
+"name": "Silver Cup",
+"w": 72,
+"h": 114
+},
+{
+"lv": 21,
+"id": "telescope",
+"name": "Telescope",
+"w": 96,
+"h": 126
+},
+{
+"lv": 22,
+"id": "lemontree",
+"name": "Lemon Tree",
+"w": 90,
+"h": 138
+},
+{
+"lv": 23,
+"id": "punchbag",
+"name": "Punching Bag",
+"w": 72,
+"h": 144
+},
+{
+"lv": 24,
+"id": "drums",
+"name": "Drum Kit",
+"w": 114,
+"h": 102
+},
+{
+"lv": 25,
+"id": "crttv",
+"name": "Retro TV",
+"w": 96,
+"h": 102
+},
+{
+"lv": 26,
+"id": "claw",
+"name": "Claw Machine",
+"w": 84,
+"h": 150
+},
+{
+"lv": 27,
+"id": "trex",
+"name": "T-Rex Model",
+"w": 108,
+"h": 108
+},
+{
+"lv": 28,
+"id": "helmet",
+"name": "Astronaut Helmet",
+"w": 90,
+"h": 108
+},
+{
+"lv": 29,
+"id": "neoncup",
+"name": "Neon Coffee Sign",
+"w": 96,
+"h": 84
+},
+{
+"lv": 30,
+"id": "goldcup",
+"name": "Gold Cup",
+"w": 72,
+"h": 114
+},
+{
+"lv": 31,
+"id": "bamboo",
+"name": "Lucky Bamboo",
+"w": 60,
+"h": 120
+},
+{
+"lv": 32,
+"id": "icecream",
+"name": "Ice Cream Freezer",
+"w": 114,
+"h": 96
+},
+{
+"lv": 33,
+"id": "penguin",
+"name": "Penguin Plush",
+"w": 72,
+"h": 84
+},
+{
+"lv": 34,
+"id": "lighthouse",
+"name": "Lighthouse Lamp",
+"w": 60,
+"h": 144
+},
+{
+"lv": 35,
+"id": "lantern",
+"name": "Stone Lantern",
+"w": 72,
+"h": 126
+},
+{
+"lv": 36,
+"id": "ferris",
+"name": "Mini Ferris Wheel",
+"w": 114,
+"h": 132
+},
+{
+"lv": 37,
+"id": "toybot",
+"name": "Toy Robot",
+"w": 72,
+"h": 102
+},
+{
+"lv": 38,
+"id": "rocketlamp",
+"name": "Rocket Lamp",
+"w": 60,
+"h": 132
+},
+{
+"lv": 39,
+"id": "juicebar",
+"name": "Juice Bar",
+"w": 120,
+"h": 114
+},
+{
+"lv": 40,
+"id": "crystalball",
+"name": "Crystal Ball",
+"w": 78,
+"h": 102
+},
+{
+"lv": 41,
+"id": "fireplace",
+"name": "Cozy Fireplace",
+"w": 126,
+"h": 120
+},
+{
+"lv": 42,
+"id": "armor",
+"name": "Knight Armor",
+"w": 78,
+"h": 150
+},
+{
+"lv": 43,
+"id": "treasure",
+"name": "Treasure Chest",
+"w": 102,
+"h": 84
+},
+{
+"lv": 44,
+"id": "shipwheel",
+"name": "Ship's Wheel",
+"w": 102,
+"h": 126
+},
+{
+"lv": 45,
+"id": "hourglass",
+"name": "Giant Hourglass",
+"w": 72,
+"h": 126
+},
+{
+"lv": 46,
+"id": "tiki",
+"name": "Tiki Torches",
+"w": 90,
+"h": 144
+},
+{
+"lv": 47,
+"id": "gramophone",
+"name": "Gramophone",
+"w": 96,
+"h": 108
+},
+{
+"lv": 48,
+"id": "harp",
+"name": "Golden Harp",
+"w": 90,
+"h": 144
+},
+{
+"lv": 49,
+"id": "cello",
+"name": "Cello",
+"w": 72,
+"h": 150
+},
+{
+"lv": 50,
+"id": "rocket",
+"name": "Big Rocket",
+"w": 90,
+"h": 174
+},
+{
+"lv": 51,
+"id": "sakura",
+"name": "Cherry Blossom",
+"w": 114,
+"h": 138
+},
+{
+"lv": 52,
+"id": "zen",
+"name": "Zen Garden",
+"w": 156,
+"h": 96
+},
+{
+"lv": 53,
+"id": "birdcage",
+"name": "Parrot Cage",
+"w": 84,
+"h": 144
+},
+{
+"lv": 54,
+"id": "bobastand",
+"name": "Bubble Tea Stand",
+"w": 108,
+"h": 126
+},
+{
+"lv": 55,
+"id": "snowglobe",
+"name": "Giant Snow Globe",
+"w": 96,
+"h": 108
+},
+{
+"lv": 56,
+"id": "carousel",
+"name": "Carousel Horse",
+"w": 96,
+"h": 144
+},
+{
+"lv": 57,
+"id": "phonebooth",
+"name": "Phone Booth",
+"w": 78,
+"h": 168
+},
+{
+"lv": 58,
+"id": "mushroom",
+"name": "Mushroom Lamp",
+"w": 84,
+"h": 108
+},
+{
+"lv": 59,
+"id": "disco",
+"name": "Disco Ball",
+"w": 90,
+"h": 132
+},
+{
+"lv": 60,
+"id": "dragonegg",
+"name": "Dragon Egg",
+"w": 90,
+"h": 126
+},
+{
+"lv": 61,
+"id": "geode",
+"name": "Amethyst Geode",
+"w": 96,
+"h": 90
+},
+{
+"lv": 62,
+"id": "moonlamp",
+"name": "Moon Lamp",
+"w": 84,
+"h": 108
+},
+{
+"lv": 63,
+"id": "saturn",
+"name": "Saturn Model",
+"w": 114,
+"h": 102
+},
+{
+"lv": 64,
+"id": "dish",
+"name": "Satellite Dish",
+"w": 108,
+"h": 126
+},
+{
+"lv": 65,
+"id": "robodog",
+"name": "Robot Dog",
+"w": 102,
+"h": 84
+},
+{
+"lv": 66,
+"id": "hologram",
+"name": "Hologram",
+"w": 96,
+"h": 132
+},
+{
+"lv": 67,
+"id": "meteor",
+"name": "Meteorite",
+"w": 102,
+"h": 90
+},
+{
+"lv": 68,
+"id": "alienplant",
+"name": "Alien Plant",
+"w": 96,
+"h": 132
+},
+{
+"lv": 69,
+"id": "gamerchair",
+"name": "Gamer Chair",
+"w": 90,
+"h": 132
+},
+{
+"lv": 70,
+"id": "unicorn",
+"name": "Unicorn Statue",
+"w": 114,
+"h": 150
+},
+{
+"lv": 71,
+"id": "iceswan",
+"name": "Ice Swan",
+"w": 102,
+"h": 120
+},
+{
+"lv": 72,
+"id": "chocfountain",
+"name": "Chocolate Fountain",
+"w": 96,
+"h": 138
+},
+{
+"lv": 73,
+"id": "cake",
+"name": "Tower Cake",
+"w": 96,
+"h": 144
+},
+{
+"lv": 74,
+"id": "lollitree",
+"name": "Lollipop Tree",
+"w": 102,
+"h": 138
+},
+{
+"lv": 75,
+"id": "icecart",
+"name": "Ice Cream Cart",
+"w": 126,
+"h": 126
+},
+{
+"lv": 76,
+"id": "luckycat",
+"name": "Lucky Cat",
+"w": 90,
+"h": 120
+},
+{
+"lv": 77,
+"id": "jadedragon",
+"name": "Jade Dragon",
+"w": 126,
+"h": 120
+},
+{
+"lv": 78,
+"id": "samurai",
+"name": "Samurai Armor",
+"w": 90,
+"h": 150
+},
+{
+"lv": 79,
+"id": "pharaoh",
+"name": "Pharaoh's Coffin",
+"w": 78,
+"h": 162
+},
+{
+"lv": 80,
+"id": "phoenix",
+"name": "Phoenix Perch",
+"w": 120,
+"h": 156
+},
+{
+"lv": 81,
+"id": "viking",
+"name": "Viking Ship",
+"w": 138,
+"h": 120
+},
+{
+"lv": 82,
+"id": "castle",
+"name": "Castle Model",
+"w": 126,
+"h": 132
+},
+{
+"lv": 83,
+"id": "balloonmodel",
+"name": "Hot Air Balloon",
+"w": 108,
+"h": 156
+},
+{
+"lv": 84,
+"id": "train",
+"name": "Steam Train",
+"w": 138,
+"h": 102
+},
+{
+"lv": 85,
+"id": "gokart",
+"name": "Go-Kart",
+"w": 126,
+"h": 84
+},
+{
+"lv": 86,
+"id": "scooter",
+"name": "Vespa",
+"w": 126,
+"h": 108
+},
+{
+"lv": 87,
+"id": "clocktower",
+"name": "Grand Clock",
+"w": 78,
+"h": 174
+},
+{
+"lv": 88,
+"id": "organ",
+"name": "Pipe Organ",
+"w": 144,
+"h": 144
+},
+{
+"lv": 89,
+"id": "bust",
+"name": "Marble Bust",
+"w": 90,
+"h": 144
+},
+{
+"lv": 90,
+"id": "galaxy",
+"name": "Galaxy Orb",
+"w": 96,
+"h": 120
+},
+{
+"lv": 91,
+"id": "rainbowarch",
+"name": "Rainbow Arch",
+"w": 138,
+"h": 108
+},
+{
+"lv": 92,
+"id": "crystaltree",
+"name": "Crystal Tree",
+"w": 108,
+"h": 144
+},
+{
+"lv": 93,
+"id": "elephant",
+"name": "Golden Elephant",
+"w": 126,
+"h": 126
+},
+{
+"lv": 94,
+"id": "lion",
+"name": "Golden Lion",
+"w": 120,
+"h": 132
+},
+{
+"lv": 95,
+"id": "crowncase",
+"name": "Crown Display",
+"w": 96,
+"h": 138
+},
+{
+"lv": 96,
+"id": "goldpile",
+"name": "Pile of Gold",
+"w": 126,
+"h": 96
+},
+{
+"lv": 97,
+"id": "starship",
+"name": "Starship",
+"w": 138,
+"h": 126
+},
+{
+"lv": 98,
+"id": "pegasus",
+"name": "Pegasus",
+"w": 138,
+"h": 150
+},
+{
+"lv": 99,
+"id": "portal",
+"name": "Magic Portal",
+"w": 126,
+"h": 168
+},
+{
+"lv": 100,
+"id": "legend",
+"name": "Golden You",
+"w": 210,
+"h": 237
+}
+]

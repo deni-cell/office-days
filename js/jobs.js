@@ -9,7 +9,9 @@ const CONTRACTS = [
   { id: "std",   icon: "📦", name: "Client project", mins: 60,  pay: 170, xp: 90 },
   { id: "big",   icon: "🚀", name: "Big campaign",   mins: 240, pay: 500, xp: 220 },
   { id: "night", icon: "🌙", name: "Overnight job",  mins: 480, pay: 850, xp: 360 },
+  { id: "deal",  icon: "🧳", name: "Retainer deal",  mins: 720, pay: 1300, xp: 520 },
 ];
+const JOB_SEATS = [{ cost: 20000, need: 10 }, { cost: 75000, need: 15 }];       // seats 4 and 5: bought, not given
 // one reward for every real day you come back; a week-long streak, then it loops
 const DAILY = [
   { icon: "💵", text: "$50",       money: 50 },
@@ -79,7 +81,30 @@ const Jobs = {
 
   init() { const sv = G.save; sv.jobs = sv.jobs || []; sv.daily = sv.daily || { last: "", streak: 0 }; },
   dateStr(ms) { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
-  slots() { const L = G.save.level; return L >= 8 ? 3 : L >= 4 ? 2 : 1; },
+  slots() { const L = G.save.level; return Math.min(5, (L >= 8 ? 3 : L >= 4 ? 2 : 1) + (L >= 8 ? (G.save.jobSeats || 0) : 0)); },
+  buySeat() {
+    const sv = G.save, n = sv.jobSeats || 0, S = JOB_SEATS[n]; if (!S || sv.level < Math.max(8, S.need) || sv.money < S.cost) return;
+    sv.money -= S.cost; sv.jobSeats = n + 1; sfx("coin"); sfx("done");
+    note(`<b>A new seat!</b> Your team can run ${Jobs.slots()} jobs at once.`); saveProgress(); updateHUD(); Shop.renderDock(); Jobs.refresh();
+  },
+  // the seats at the top of Team jobs: a face for every job running, an empty chair for a free seat, then the ones still to come
+  seats() {
+    const sv = G.save, now = Date.now(), slots = Jobs.slots(), base = sv.level >= 8 ? 3 : sv.level >= 4 ? 2 : 1, out = [];
+    for (let i = 0; i < 5; i++) {
+      const j = sv.jobs[i];
+      if (i < slots) out.push(j ? `<div class="seat ${now >= j.end ? "done" : "run"}"><img src="${portraitURL(j.lead)}" alt=""><small>${now >= j.end ? "Done" : Jobs.short(j.end - now)}</small></div>`
+        : `<div class="seat free"><i></i><small>Free</small></div>`);
+      else if (i < 3) out.push(`<div class="seat lock"><i></i><small>Lv ${Jobs.slotNeed(i)}</small></div>`);
+      else {
+        const S = JOB_SEATS[i - 3], first = i - 3 === (sv.jobSeats || 0) && base === 3;
+        out.push(first && sv.level >= S.need ? `<button class="seat buy" data-seat ${sv.money < S.cost ? "disabled" : ""}><i></i><small>${bigMoney(S.cost)}</small></button>`
+          : `<div class="seat lock"><i></i><small>Lv ${S.need}</small></div>`);
+      }
+    }
+    return `<div class="tj-seats">${out.join("")}</div>`;
+  },
+  short(ms) { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; },
+  tlen(c) { return c.mins >= 60 ? `${c.mins / 60}h` : `${c.mins}m`; },
   slotNeed(i) { return [1, 4, 8][i]; },
   // better clients, a higher rank and a stronger team all make contracts pay more
   mult() { const lv = TEAM_ORDER.reduce((s, n) => s + Agency.lv(n), 0) - TEAM_ORDER.length; return Agency.tier().pay * Prog.levelPay() * (1 + 0.03 * lv); },
@@ -208,42 +233,38 @@ const Jobs = {
     const now = Date.now(), slots = Jobs.slots(), busy = sv.jobs.filter((j) => now < j.end).length, free = sv.jobs.length < slots;
     // one row per job, always in the same place. Start = white, working = a bar, done = a big gold Collect.
     // a free hand: the best one you can start (highest pay that isn't running) glows with a green Start
-    const best = free ? [...CONTRACTS].filter((c) => !sv.jobs.some((j) => j.id === c.id)).sort((a, b) => Jobs.pay(b) - Jobs.pay(a))[0] : null;
     const card = (c) => {
       const i = sv.jobs.findIndex((j) => j.id === c.id), j = sv.jobs[i], st = !j ? "idle" : now >= j.end ? "done" : "run";
       const pct = !j ? 0 : Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100);
       const line = st === "idle" ? `⏱️ ${c.mins >= 60 ? c.mins / 60 + "h" : c.mins + "m"} · ⭐ ${c.xp} XP` : st === "run" ? `👤 ${j.lead} is on it` : `✅ ${j.lead} finished it`;
-      const top = best && best.id === c.id;
-      const act = st === "idle" ? `<button class="jbtn start ${top ? "go" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? "▶︎ Start" : "Team busy"}</button>`
+      const act = st === "idle" ? `<button class="jbtn start ${free ? "go" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? `Start · ${Jobs.tlen(c)}` : "Team busy"}</button>`
         : st === "run" ? `<div class="jr2-run"><span class="sl-left">${Jobs.fmt(j.end - now)}</span><div class="sl-bar"><i style="width:${pct}%"></i></div></div>`
         : `<button class="jbtn collect" data-collect="${i}">💰 Collect</button>`;
-      return `<div class="jrow2 ${st} ${top ? "best" : ""}" ${st === "run" ? `data-i="${i}"` : ""}>${top ? `<span class="jr2-best">⭐ Best pick</span>` : ""}<span class="jr2-ic">${c.icon}</span>
+      return `<div class="jrow2 ${st}" ${st === "run" ? `data-i="${i}"` : ""}><span class="jr2-ic">${c.icon}</span>
         <div class="jr2-main"><b>${c.name}</b><small>${line}</small></div><span class="jr2-pay">${money(j ? j.pay : Jobs.pay(c))}</span><div class="jr2-act">${act}</div></div>`;
     };
     if (onPhone()) {                     // a phone: the same blue header and white cards as Today
       const left = slots - sv.jobs.length, ready = sv.jobs.filter((j) => now >= j.end).length;
-      const PIC = { quick: "j_quick", std: "j_std", big: "agency", night: "sleep" }, COL = { quick: "#ffb02e", std: "#c98a4b", big: "#8a5cf6", night: "#5b7be0" };
+      const PIC = { quick: "j_quick", std: "j_std", big: "agency", night: "sleep", deal: "suitcase" }, COL = { quick: "#ffb02e", std: "#c98a4b", big: "#8a5cf6", night: "#5b7be0", deal: "#2fae8e" };
       const row = (c) => {
         const i = sv.jobs.findIndex((j) => j.id === c.id), j = sv.jobs[i], st = !j ? "idle" : now >= j.end ? "done" : "run";
-        const pct = !j ? 0 : Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100), top = best && best.id === c.id;
+        const pct = !j ? 0 : Math.min(100, (now - j.start) / Math.max(1, j.end - j.start) * 100);
         const mid = st === "idle" ? `<div class="tj-meta"><span class="jx-rw cash">+${money(Jobs.pay(c))}</span><span class="jx-rw xp">+${c.xp} XP</span></div>`
           : st === "run" ? `<div class="jx-bar"><i style="width:${pct}%"></i><em class="sl-left">${Jobs.fmt(j.end - now)}</em></div>`
           : `<small class="jx-got">${j.lead} finished it</small>`;
-        const end = st === "idle" ? `<button class="tj-go ${top ? "best" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? "Start" : "Busy"}</button><small class="tj-time">takes ${c.mins >= 60 ? c.mins / 60 + " h" : c.mins + " min"}</small>`
+        const end = st === "idle" ? `<button class="tj-go ${free ? "best" : ""}" data-start="${c.id}" ${free ? "" : "disabled"}>${free ? `Start · ${Jobs.tlen(c)}` : "Busy"}</button>`
           : st === "run" ? `<span class="jx-rw cash">${money(j.pay)}</span>` : `<button class="jx-claim" data-collect="${i}">Collect ${money(j.pay)}</button>`;
-        return `<div class="jx tj ${st === "done" ? "claim" : st} ${top ? "best" : ""}" style="--qc:${COL[c.id] || "#9fb4c8"}" ${st === "run" ? `data-i="${i}"` : ""}>${top ? `<span class="tj-best">Best pick</span>` : ""}
+        return `<div class="jx tj ${st === "done" ? "claim" : st}" style="--qc:${COL[c.id] || "#9fb4c8"}" ${st === "run" ? `data-i="${i}"` : ""}>
           <div class="jx-ic">${Shop.ICONS[PIC[c.id]] ? Shop.icon(PIC[c.id]) : c.icon}</div><div class="jx-main"><b>${c.name}</b>${mid}</div><div class="jx-end">${end}</div></div>`;
       };
-      body.innerHTML = `<div class="jx-head tj"><div class="jx-hl"><b>Team jobs</b><span>${ready ? "Done! Collect your money" : left ? "Start one, come back later, collect" : "The team is busy. Come back later"}</span>
-          <div class="jx-pips">${Array.from({ length: slots }, (_, i) => `<i class="${!sv.jobs[i] ? "" : now >= sv.jobs[i].end ? "ready" : "got"}"></i>`).join("")}</div></div>
-        <div class="tj-free ${left ? "on" : ""}"><b>${left}<i>/${slots}</i></b><small>${left ? "Free" : "Busy"}</small></div></div>
+      body.innerHTML = `<div class="tj-top"><b>Your team</b><span>${ready ? "A job is done. Collect your money" : left ? `${left} free seat${left > 1 ? "s" : ""}. Start a job, collect it later` : "Everyone is busy. Come back later"}</span>${Jobs.seats()}</div>
         <div class="jx-list">${CONTRACTS.map(row).join("")}</div>`;
     } else
-    body.innerHTML = `<div class="jc-line"><span>Free. Start one, come back later, collect.</span><b>👥 ${slots - sv.jobs.length} of ${slots} free</b></div>
+    body.innerHTML = `<div class="tj-top"><b>Your team</b><span>Start a job, come back later, collect.</span>${Jobs.seats()}</div>
       <div class="jlist">${CONTRACTS.map(card).join("")}</div>`;
     body.querySelectorAll("[data-start]").forEach((b) => b.onclick = () => Jobs.start(b.dataset.start));
-    const bc = body.querySelector(".jrow2.best"); if (bc && bc.scrollIntoView) bc.scrollIntoView({ block: "nearest" });
     body.querySelectorAll("[data-collect]").forEach((b) => b.onclick = () => Jobs.collect(+b.dataset.collect));
+    body.querySelectorAll("[data-seat]").forEach((b) => b.onclick = () => Jobs.buySeat());
   },
   // ---------------------------------------------------------------- goal cards (Today + This week)
   COL: { task3: "#ffd23f", deliver: "#7aa7ff", happy: "#e0a36c", topup: "#ff8a65", help: "#ffb84d", coffee: "#c79a72", water: "#5ec8f2", pong: "#5fd39a",

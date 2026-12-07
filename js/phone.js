@@ -103,7 +103,7 @@ const Phone = {
     const on = force !== null ? force : (touch && Math.min(innerWidth, innerHeight) <= 600) || innerWidth <= 560;
     if (on !== Phone.on) {
       Phone.on = on; document.body.classList.toggle("phone", on); document.documentElement.classList.toggle("phone", on);
-      if (on) { try { Phone.z = clamp(parseFloat(localStorage.getItem("officeDays.zoom")) || 1, 0.3, 1.9); } catch (e) { Phone.z = 1; } Phone.H = 0; }
+      if (on) { try { Phone.z = clamp(parseFloat(localStorage.getItem("officeDays.zoom2")) || Phone.ZMIN, Phone.ZMIN, 1.9); } catch (e) { Phone.z = Phone.ZMIN; } Phone.H = 0; }
     }
     Phone.layout();
   },
@@ -168,7 +168,8 @@ const Phone = {
   // (no tiny office with empty bars around it). To see the rest you drag.
   // While you play there's a strip of 54px above (the day and your clients sit there) and below (the yellow button): the same on both sides.
   pad() { return G.state === "play" && !$("#hud").hidden ? 54 * Phone.area().d : 0; },
-  zmin() { const a = Phone.area(); return Math.max(a.cw / MAP_W, (a.vh - 2 * Phone.pad()) / MAP_H) / Phone.scale(); },
+  ZMIN: 0.86,                         // the furthest you can zoom out: the normal view. You zoom in from there and drag around, never further out.
+  zmin() { const a = Phone.area(); return Math.max(Phone.ZMIN, Math.max(a.cw / MAP_W, (a.vh - 2 * Phone.pad()) / MAP_H) / Phone.scale()); },
   camView() {
     const a = Phone.area(), s = Phone.scale() * Math.max(Phone.z, Phone.zmin()), p = G.player, c = Phone.cam || { x: p.x, y: p.y - 90 };
     return Phone.fit({ s, ox: a.cx - c.x * s, oy: a.cy - c.y * s });
@@ -192,7 +193,7 @@ const Phone = {
     m = m || { x: (sx * a.d - view.ox) / view.s, y: (sy * a.d - view.oy) / view.s };
     Phone.look({ s, ox: sx * a.d - m.x * s, oy: sy * a.d - m.y * s });
   },
-  keepZoom() { try { localStorage.setItem("officeDays.zoom", Phone.z.toFixed(3)); } catch (e) { /* ignore */ } },     // the pinch is over: your zoom is remembered
+  keepZoom() { try { localStorage.setItem("officeDays.zoom2", Phone.z.toFixed(3)); } catch (e) { /* ignore */ } },     // the pinch is over: your zoom is remembered
   back() { Phone.cam = null; Phone.snapT = 0; },     // glide back to you
   seen(x, y, pad = 30) {             // is this map point on screen (between the band and the dock)?
     const a = Phone.area(), X = view.ox + x * view.s, Y = view.oy + y * view.s, q = pad * a.d;
@@ -315,7 +316,7 @@ const Phone = {
       w = Phone.path[0]; if (!w) return null;
     }
     const dx = w.x - p.x, dy = w.y - p.y, L = Math.hypot(dx, dy) || 1;
-    return { x: dx / L, y: dy / L };
+    return { x: dx / L, y: dy / L, d: L };          // d: how far the next corner is (a fast walker stops right on it, never past it)
   },
 
   // ---------------------------------------------------------------- what did you tap?
@@ -339,9 +340,10 @@ const Phone = {
     if (Math.hypot(it.x - p.x, it.y - p.y) < it.r * 0.85) { Phone.stop(); return interact(it); }
     Phone.want = it; Phone.repath = 0.6; Phone.go(it, true);
   },
-  goTask(p) {                        // a task chip: walk to where that task is done
+  goTask(p, who) {                   // a task chip: walk to where that task is done (who: that teammate's task)
     if (!Phone.free() || !p) return;
-    const me = G.save.char, t = p.stage >= 0 && !p.ready ? p.stages[p.stage][0] : null, pl = G.player;
+    const S = p.stage >= 0 && !p.ready ? p.stages[p.stage] : null;
+    const me = G.save.char, t = S ? (who && S.find((x) => x.who === who && !x.done)) || S.find((x) => !x.done) || S[0] : null, pl = G.player;
     if (G.sitting) {
       if (t && t.who === me && G.sitting.where === "desk" && G.prompt) { sfx("pop"); return interact(G.prompt); }
       standUp();
@@ -463,11 +465,14 @@ const Phone = {
     // one number per thing you care about: everything that feeds it, added up
     const cash = pc(Prog.levelPay() * (1 + Shop.vibe()) * Boost.mult("pay") * (Prog.has("talker") ? 1.15 : 1) * (Prog.unlocked("legend") ? 1.2 : 1) * (1 + (t.lunchPay || 0)))
       + pc(Prog.tipMult()) + (Prog.has("cheque") ? 10 : 0) + (Prog.has("interest") ? 5 : 0);
-    const tiles = [
-      ["star", "XP", pc((Prog.has("learner") ? 1.2 : 1) * Boost.mult("xp")), "#b592ff"],
-      ["people", "Clients", pc(Boost.mult("flow")) + pc(Boost.mult("calm") / (Prog.has("vibes") ? 0.75 : 1)) + pc((Prog.has("vipmag") ? 2 : 1) * Boost.mult("vip")), "#6fb0ff"],
-      ["j_quick", "Energy", Math.round((pc(1 / (Prog.energyDrain() * (t.lunchEnergy || 1))) + pc(1 / Prog.waterDrain()) + pc(1 / Prog.hungerDrain())) / 3), "#ffc24a"],
-      ["shoe", "Speed", pc(Boost.mult("walk") * Prog.speed()) + pc(Boost.mult("speed")), "#5fd6cf"],
+    // six rows, all the same size: what it is, what it does in plain words, how much
+    const rows = [
+      ["coins", "Money", "Extra pay from every client", cash, "#2fb36b"],
+      ["star", "XP", "Extra XP, so you level up faster", pc((Prog.has("learner") ? 1.2 : 1) * Boost.mult("xp")), "#8a5cf6"],
+      ["people", "Clients", "More clients walk in each day", pc(Boost.mult("flow") * Agency.clientFlow()) + pc((Prog.has("vipmag") ? 2 : 1) * Boost.mult("vip")), "#3d7be0"],
+      ["alarm", "Patience", "Clients wait longer before leaving", pc(Boost.mult("calm") / (Prog.has("vibes") ? 0.75 : 1)), "#e0578f"],
+      ["j_quick", "Stamina", "Your energy and hunger drop slower", Math.round((pc(1 / (Prog.energyDrain() * (t.lunchEnergy || 1))) + pc(1 / Prog.hungerDrain())) / 2), "#f08a24"],
+      ["shoe", "Speed", "You walk and work faster", pc(Boost.mult("walk") * Prog.speed()) + pc(Boost.mult("speed")), "#1fa7a0"],
     ];
     const own = Prog.myPerks();
     const card = UI.win({ icon: Shop.icon("star", true), title: "My stats", theme: "t-pause pz3 t-bank t-stats", wide: false, wallet: false,
@@ -477,8 +482,7 @@ const Phone = {
           <button class="sx-cash" data-store="1">${Shop.icon("coin")}<b>${money(sv.money)}</b><i class="me-plus">+</i></button>
         </div>
         <h4>Your bonuses</h4>
-        <div class="sx-hero ${cash ? "" : "zero"}"><span><b>Money</b><small>Pay, tips and evening bonuses</small></span><em>+${cash}%</em></div>
-        <div class="sx-grid">${tiles.map(([ic, l, n, c]) => `<div class="sx-t ${n ? "" : "zero"}" style="--c:${c}"><b>+${n}%</b><small>${Phone.em(ic)}${l}</small></div>`).join("")}</div>
+        <div class="sx-list">${rows.map(([ic, l, say, n, c]) => `<div class="sx-r ${n ? "" : "zero"}">${icTile(ic, c)}<span><b>${l}</b><small>${say}</small></span><em>+${n}%</em></div>`).join("")}</div>
         <h4>My perks <i>${own.length}</i></h4>
         ${own.length ? own.map((id) => `<div class="bk-row">${perkIc(id)}<span class="bk-txt"><b>${PERKS[id].name}</b><small>${perkText(id)}</small></span></div>`).join("") : `<p class="st-none">No perks yet. You pick one at every level-up.</p>`}
       </div>` });
@@ -521,14 +525,11 @@ const Phone = {
   NEED: { rest: ["j_quick", "Rest"], water: ["drop", "Drink water"], food: ["i_burgers", "Eat"] },
   needBar() {
     const el = Phone.needEl; if (!el || !Phone.on || G.state !== "play" || !G.save) return;
-    const v = { rest: G.energy, water: G.water, food: G.hunger };
-    let k = Phone.needK || "rest";
-    for (const n in v) if (v[n] < v[k] - 5) k = n;                 // it only switches when another one is clearly lower: no flicker
-    Phone.needK = k;
+    const v = { food: G.hunger }, k = "food";                      // only hunger is a need now
     if (el.dataset.k !== k) { el.dataset.k = k; el.querySelector(".ph-ic").innerHTML = Shop.icon(Phone.NEED[k][0]); }
     const val = Math.max(0, Math.min(100, v[k]));
     el.querySelector(".bar i").style.width = val + "%"; el.classList.toggle("low", val < 25); el.classList.toggle("empty", val <= 0.5);
-    const rk = $("#hud-rank"), d = "Day " + G.save.day; if (rk && rk.dataset.day !== d) rk.dataset.day = d;
+    const rk = $("#hud-rank"), d = "Day " + curDay(); if (rk && rk.dataset.day !== d) rk.dataset.day = d;
   },
   // ---------------------------------------------------------------- the action row above the nav bar: what is right here (left) · your next step (right) · the radio
   needOf(it) {                       // is this for resting, drinking or eating?
@@ -538,7 +539,7 @@ const Phone = {
     if (/^shop:(eat|here|snack)$/.test(k) || (k === "npc" && /order food/.test(it.label))) return "food";
     return null;
   },
-  urgent() { return G.energy <= ENERGY_EMPTY ? "rest" : G.water <= 5 ? "water" : G.hunger <= 5 ? "food" : null; },     // a need that can't wait becomes your next step
+  urgent() { return G.hunger <= 5 ? "food" : null; },     // a need that can't wait becomes your next step
   needSpot(n) {                      // the closest place to fix that need
     const p = G.player; let best = null, bd = 1e9, out = null;
     for (const it of interactables()) {
@@ -584,26 +585,35 @@ const Phone = {
         Shop.open(SNACKS.some((x) => (G.save.bag[x.id] || 0) > 0 && x.fx) ? "bag" : null);          // nothing to eat in the office: your bag, or the shop
       } });
     } else if (nt) {
-      const who = nt.who, cn = nt.p.client.name;
-      same = !!near && (nt.kind === "task" ? (who === me ? near.kind === "desk" && !!near.task : near.kind === "npc" && near.name === who && !!near.task) : near.kind === "client" && near.c === nt.p.client);
-      const txt = nt.kind === "pay" ? `Deliver to ${cn}` : nt.kind === "hi" ? `Greet ${cn}` : who === me ? (same ? "Do your task" : "Walk to desk") : same ? `Talk to ${who}` : `Walk to ${who}`;
-      list.push({ id: "next:" + nt.kind, cls: "main" + (nt.kind === "pay" ? " pay" : ""), face: who ? portraitURL(who) : clientPortraitURL(nt.p.client.idx), txt,
-        go: () => { if (same) { Phone.stop(); return interact(near); } Phone.goTask(nt.p); } });
-      const left = Agency.has("walkie") ? Agency.radioMax() - (G.today.radio || 0) : 0, st = G.npc[who];
-      if (!same && nt.kind === "task" && who !== me && left > 0 && st && st.state === "sit") {            // a radio: do it from where you stand
+      const who = nt.who, cn = nt.p.client.name, wait = nt.kind === "wait", ap = wait ? Agency.autoProgress(who) : null;
+      same = !!near && (nt.kind === "task" || wait ? (who === me ? near.kind === "desk" && !!near.task : near.kind === "npc" && near.name === who && !!near.task) : near.kind === "client" && near.c === nt.p.client);
+      const txt = wait ? (same ? "Do it yourself" : `${who} is working${ap != null ? ` · ${Math.round(ap * 100)}%` : "…"}`)       // the team is on it: you can still walk over and take over
+        : nt.kind === "pay" ? `Deliver to ${cn}` : nt.kind === "hi" ? `Greet ${cn}` : who === me ? (same ? "Do your task" : "Walk to desk") : same ? `Talk to ${who}` : `Walk to ${who}`;
+      list.push({ id: "next:" + nt.kind, cls: "main" + (nt.kind === "pay" ? " pay" : "") + (wait && !same ? " wait" : ""), face: who ? portraitURL(who) : clientPortraitURL(nt.p.client.idx), txt,
+        go: () => { if (same) { Phone.stop(); return interact(near); } Phone.goTask(nt.p, who); } });
+      if ((nt.kind === "task" || wait) && who !== me && Agency.has("walkie")) {       // the radio: always next to the button while the task is a teammate's (faded when it can't be used)
+        const left = Agency.radioMax() - (G.today.radio || 0), st = G.npc[who];
         const r = activeTasks().find((x) => x.t.who === who && x.p === nt.p) || activeTasks().find((x) => x.t.who === who);
-        if (r) list.push({ id: "radio", cls: "radio", ic: "s_walkie", txt: `Radio<span> ${who}</span>`, n: left === Infinity ? "" : left, go: () => { Phone.stop(); interact({ kind: "radio", task: r, name: who, x: G.player.x, y: G.player.y, r: 1 }); } });
+        const why = left <= 0 ? "No radio calls left today." : !st || st.state !== "sit" ? `${who} isn't at their desk right now.` : !r ? "Nothing to radio right now." : "";
+        const ok = same || !why;
+        list.push({ id: "radio", cls: "radio" + (ok ? "" : " off"), ic: "s_walkie", txt: "", n: left === Infinity ? "" : Math.max(0, left), go: () => {
+          if (same) { Phone.stop(); return interact(near); }
+          if (!ok) { sfx("bad"); return toast(`📻 ${why}`); }
+          Phone.stop(); interact({ kind: "radio", task: r, name: who, x: G.player.x, y: G.player.y, r: 1 });
+        } });
       }
     }
-    if (near && !same) {                                                  // something else is right here: it gets the left side
+    if (near && !same && !(near.kind === "client" && Agency.mgrOn(near.c))) {      // something else is right here: it sits on top of the yellow button
       const n = Phone.needOf(near);
       list.unshift({ id: "near", cls: n ? "need " + n : mainStep(near) ? "main" : "side", ic: n ? Phone.NEED[n][0] : "", txt: Phone.actLabel(near), go: () => { Phone.stop(); interact(near); } });
     }
     Phone.actList = list;
-    const key = list.map((a) => [a.id, a.cls, a.txt, a.n || ""].join("|")).join("~");
+    const key = list.map((a) => [a.id, a.cls, a.txt, a.n ?? ""].join("|")).join("~");
     if (box.dataset.k !== key) {
-      box.dataset.k = key; box.className = "n" + list.length;
-      box.innerHTML = list.map((a, i) => `<button class="act ${a.cls}" data-i="${i}">${a.face ? `<img src="${a.face}" alt="">` : a.ic ? Shop.icon(a.ic) : ""}<b>${a.txt}</b>${a.n ? `<i>${a.n}</i>` : ""}</button>`).join("");
+      box.dataset.k = key; box.className = "";
+      const btn = (a) => `<button class="act ${a.cls}" data-i="${list.indexOf(a)}">${a.face ? `<img src="${a.face}" alt="">` : a.ic ? Shop.icon(a.ic) : ""}${a.txt ? `<b>${a.txt}</b>` : ""}${a.n !== "" && a.n != null ? `<i>${a.n}</i>` : ""}</button>`;
+      const up = list.length > 1 ? list.filter((a) => a.id === "near") : [];
+      box.innerHTML = (up.length ? `<div class="ar-up">${up.map(btn).join("")}</div>` : "") + `<div class="ar-row">${list.filter((a) => !up.includes(a)).map(btn).join("")}</div>`;
     }
     box.hidden = !list.length;
   },
@@ -611,26 +621,27 @@ const Phone = {
   // ---------------------------------------------------------------- "what now?": one button that always knows your next step
   nextTask() {                       // get paid first, then whoever is running out of patience, then say hi to someone new
     if (!G.projects || !G.save) return null;
-    const me = G.save.char; let best = null, bs = 1e9;
+    const me = G.save.char; let best = null, bs = 1e9, wait = null;
     for (const p of G.projects) {
-      const c = p.client; if (!c || c.leaving || c.mad) continue;
+      const c = p.client; if (!c || c.leaving || c.mad || Agency.mgrOn(c)) continue;
       let sc, who = null;
       if (p.ready) { if (!c.sat) continue; sc = -1e6 + patienceLeft(c); }
       else if (p.stage < 0) { if (!c.sat) continue; sc = 1e6; }
       else {
-        const t = p.stages[p.stage].find((x) => !x.done); if (!t) continue;
-        if (t.who !== me && Agency.autoProgress(t.who) != null) continue;          // they're doing it on their own
+        const open = p.stages[p.stage].filter((x) => !x.done);
+        const t = open.find((x) => x.who === me || Agency.lv(x.who) < 5);          // a level 5+ teammate does theirs on their own
+        if (!t) { if (open.length && !wait) wait = { p, who: open[0].who, kind: "wait" }; continue; }
         const st = G.npc[t.who]; who = t.who;
         sc = patienceLeft(c) + (st && st.state !== "sit" ? 5e5 : 0);                // someone on a break: only when there's nothing else
       }
       if (sc < bs) { bs = sc; best = { p, who, kind: p.ready ? "pay" : p.stage < 0 ? "hi" : "task" }; }
     }
-    return best;
+    return best || wait;                // nothing for you to do: who is working on it
   },
   nextBtn() {
     const b = Phone.nextEl; if (!b) return;
     const n = Phone.on && G.state === "play" && !G.modal && !G.placing && !G.eating && !G.busy && !Tut.on() && !(G.tourMarks && G.tourMarks.length) ? Phone.nextTask() : null;
-    Phone.next = n; b.hidden = !n; if (!n) return;
+    Phone.next = n && n.kind !== "wait" ? n : null; b.hidden = !Phone.next; if (!Phone.next) return;
     const cn = n.p.client.name, me = n.who === G.save.char;
     const txt = n.kind === "pay" ? `Deliver to ${cn}` : n.kind === "hi" ? `Greet ${cn}` : me ? "Do your task" : `Go to ${n.who}`;
     const key = n.kind + ":" + txt;
@@ -837,10 +848,6 @@ const Phone = {
   document.querySelector("#hud .stats").appendChild(nd);
   setInterval(Phone.actRow, 200); setInterval(Phone.chipFit, 300);
   $("#prompt").addEventListener("click", () => { if (Phone.on && G.prompt && Phone.free()) { sfx("pop"); Phone.stop(); interact(G.prompt); } });
-  $("#projects").addEventListener("click", (e) => {
-    const card = e.target.closest(".pcard"); if (!Phone.on || !card) return;
-    Phone.goTask(G.projects[+card.dataset.i]);
-  });
   // A phone has no mouse and no keys: in any window, "click" and "press SPACE" are said for fingers.
   const fingerWords = (root) => {
     const w = root.nodeType === 3 ? null : document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

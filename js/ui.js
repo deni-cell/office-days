@@ -28,7 +28,7 @@ const Fresh = {
     for (const k of Object.keys(all)) if (pres.some((p) => k.startsWith(p))) { delete all[k]; n++; }
     if (n) { saveProgress(); Shop.renderDock(); }
   },
-  show(body) { const el = body.querySelector(".fresh"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); },
+  show(body) { const el = body.querySelector(".fresh, .hot"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" }); },
 };
 
 const UI = {
@@ -43,8 +43,8 @@ const UI = {
     G.live = !!live;                    // shops, decor, perks, jobs, lunch: time keeps running while you browse (pause and the road stop it)
     const mc = $("#modal-card"); mc.classList.toggle("wide", !!wide); mc.classList.toggle("fixed", !!fixed); mc.classList.add("winbox");   // fixed: same size on every tab, the body scrolls
     if (pic) { const ic = card.querySelector(".win-ic"); ic.textContent = ""; ic.appendChild(pic); ic.classList.add("pic"); }
-    const dk = onPhone() && !pic && (theme.match(/(?:^| )t-(shop|jobs|agency|office)(?: |$)/) || [])[1];      // a phone: the same pixel picture as the nav button, no emoji
-    if (dk) { const ic = card.querySelector(".win-ic"); ic.innerHTML = Shop.icon(dk); ic.classList.add("dock", dk); }
+    const dk = !pic && (onPhone() || theme.includes("t-food")) && (theme.match(/(?:^| )t-(shop|jobs|agency|office|food)(?: |$)/) || [])[1];      // a phone: the same pixel picture as the nav button, no emoji
+    if (dk) { const ic = card.querySelector(".win-ic"); ic.innerHTML = Shop.icon(dk === "food" ? "i_burgers" : dk); ic.classList.add("dock", dk); }
     const close = () => { UI.close(); if (onClose) onClose(); };
     if (toStore) card.querySelector(".win-wallet").onclick = () => { sfx("pop"); Phone.toStore(); };
     const x = card.querySelector(".win-x"); if (x) x.onclick = () => { sfx("pop"); close(); };
@@ -68,12 +68,12 @@ const UI = {
     let html = "", prev = -1;
     for (const i of show) {
       const skip = i - prev - 1;
-      if (skip > 0) html += `<li class="gap">${prev < 0 ? `✓ Level${skip > 1 ? `s 1–${skip}` : " 1"}` : `· · ·  ${skip} more level${skip > 1 ? "s" : ""}`}</li>`;
+      if (skip > 0 && prev >= 0) html += `<li class="gap">· · ·  ${skip} more level${skip > 1 ? "s" : ""}</li>`;
       const r = rows[i], own = i < cur, nx = i === cur, last = i === n - 1 && n > 1, lock = !own && G.save.level < (r.need || 0);
       const max = last && (own || !onPhone()) ? `<em class="max">${own ? "★ MAX" : "MAX"}</em>` : "";
       const use = own && o.pick !== undefined && i !== o.pick;        // one of yours that isn't the one in use: tap it to switch
       const tag = own && o.pick !== undefined ? (i === o.pick ? `<em class="now">NOW</em>` : `<em class="use">Use</em>`) : own ? max || (o.replace && i === cur - 1 ? `<em class="now">NOW</em>` : "") : nx ? max + act : max + `<em class="pr">${lock ? (onPhone() ? "Lv " : "🔒 Lv ") + r.need : r.cost ? fmt(r.cost) : ""}</em>`;
-      html += `<li class="${own ? "on" : nx ? "nx" : "far"}${(own && o.replace && i < cur - 1) || use ? " old" : ""}${use ? " pick" : ""}${i === just ? " just" : ""}" ${use ? `data-tier="${i}"` : ""}><i>${own ? "✓" : i + 1}</i><span>${r.text}${nx && r.sub ? `<small>${r.sub}</small>` : ""}</span>${tag}</li>`;
+      html += `<li class="${own ? "on" : nx ? "nx" : "far"}${use ? " old" : ""}${use ? " pick" : ""}${i === just ? " just" : ""}" ${use ? `data-tier="${i}"` : ""}><i class="${own ? "ck" : "n"}">${own ? "✓" : i + 1}</i><span>${r.text}${nx && r.sub ? `<small>${r.sub}</small>` : ""}</span>${tag}</li>`;
       prev = i;
     }
     return `<ol class="lvls">${html}</ol>`;

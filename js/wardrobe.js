@@ -11,14 +11,15 @@ const WR_PERK = {
   "top:leather": ["pay", 0.03], "glasses:elegant": ["pay", 0.03], "top:tux": ["pay", 0.05], "hat:tophat": ["pay", 0.05],
   "glasses:monocle": ["pay", 0.06], "shoes:goldsh": ["safe", 0.15], "top:gold": ["pay", 0.12], "pants:goldp": ["pay", 0.12],
   "glasses:diamond": ["safe", 0.25], "hat:crown": ["vip", 0.5], "top:ice": ["pay", 0.3],
+  "pants:icep": ["pay", 0.3], "shoes:icesh": ["safe", 0.35], "hat:icecrown": ["vip", 1],
 };
 
 const Wardrobe = {
   data: null, atlas: {}, slot: "top", who: null, sel: undefined, spin: 0,
 
-  async load() { Wardrobe.data = await (await fetch("assets/shop/wardrobe.json?v=2")).json(); },
+  async load() { Wardrobe.data = await (await fetch("assets/shop/wardrobe.json?v=3")).json(); },
   icons: {},
-  iconSheet(slot) { return Wardrobe.icons[slot] || (Wardrobe.icons[slot] = loadImg(`assets/shop/wardrobe/icons_${slot}.png?v=1`)); },
+  iconSheet(slot) { return Wardrobe.icons[slot] || (Wardrobe.icons[slot] = loadImg(`assets/shop/wardrobe/icons_${slot}.png?v=2`)); },
   items(slot) { return Wardrobe.data.items[slot]; },
   item(slot, id) { return Wardrobe.items(slot).find((x) => x.id === id); },
   look(n) { const sv = G.save; sv.wear = sv.wear || {}; return sv.wear[n] || (sv.wear[n] = {}); },
@@ -42,7 +43,7 @@ const Wardrobe = {
   // ---------------------------------------------------------------- overlays: one atlas per person and slot, split into paint + erase
   atlasFor(n, slot) {
     const key = n + "_" + slot;
-    return Wardrobe.atlas[key] || (Wardrobe.atlas[key] = loadImg(`assets/shop/wardrobe/${n.toLowerCase()}_${slot}.png?v=2`).then((im) => {
+    return Wardrobe.atlas[key] || (Wardrobe.atlas[key] = loadImg(`assets/shop/wardrobe/${n.toLowerCase()}_${slot}.png?v=3`).then((im) => {
       const w = im.width, h = im.height, mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
       const paint = mk(), erase = mk(), px = paint.getContext("2d"), ex = erase.getContext("2d");
       px.drawImage(im, 0, 0);
@@ -113,13 +114,13 @@ const Wardrobe = {
     const perk = it && WR_PERK[`${slot}:${it.id}`];
     const offer = `<div class="o3-name">${it ? it.name : "Own look"}</div>${perk && who === sv.char ? `<div class="o3-bonus"><span class="ob-ic">${BOOST[perk[0]].icon}</span><span class="ob-txt"><b>${boostText(...perk).replace(/^\S+\s/, "")}</b></span></div>` : ""}<div class="o3-act">${wearing ? `<div class="o3-wear">✓ Wearing</div>`
       : owned ? `<button class="wr-wearbtn" data-wwear="1">Wear it</button>` : dayLock ? `<div class="o3-why">🔒 Unlocks on day ${it.day}</div>`
-      : `<button class="sbuy big" data-wbuy="1" ${sv.money < c ? "disabled" : ""}>Buy & wear · ${bigMoney(c)}</button>`}</div>`;
+      : `<button class="sbuy big" data-wbuy="1" ${sv.money < c ? "disabled" : ""}>${onPhone() ? "Buy" : "Buy & wear"} · ${bigMoney(c)}</button>`}</div>`;
     const pk = (t) => who === sv.char && t.id && WR_PERK[`${slot}:${t.id}`];
     const foot = (t) => (t.id || null) === (look[slot] || null) ? `<i class="wr-on">✓ On</i>` : !t.id ? `<i class="o3-st def">Own</i>` : tag(t);
     // a phone: everyone in one row on top, then a bright fitting room (who's in it on the left, what they'd wear on the right)
     const top = ph
       ? `<div class="of-faces">${TEAM_ORDER.map((n) => `<button class="of-face ${n === who ? "on" : ""}" data-who="${n}"><img src="${portraitURL(n)}" alt="${n}"></button>`).join("")}</div>
-      <div class="of-show ${it && it.price >= 10000 ? "final" : ""}"><div class="of-mirror"><canvas width="48" height="64" class="o3-model"></canvas></div>
+      <div class="of-show ${it && it.price >= 10000 ? "final" : ""} ${it && /^(ice|icep|icesh|icecrown|diamond)$/.test(it.id) ? "ice" : ""}"><div class="of-mirror"><canvas width="48" height="64" class="o3-model"></canvas></div>
         <div class="of-info"><small class="of-who">${who} · ${WR_SLOTS.find((x) => x[0] === slot)[2]}</small>${offer}</div></div>`
       : `<div class="o3-stage ${it && it.price >= 10000 ? "final" : ""}">
         <div class="o3-faces">${TEAM_ORDER.map((n) => `<button class="o3-face ${n === who ? "on" : ""}" data-who="${n}" title="${n}"><img src="${portraitURL(n)}" alt="${n}"></button>`).join("")}</div>

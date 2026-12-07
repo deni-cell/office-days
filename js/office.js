@@ -4,8 +4,8 @@
 // file repaints those pixels, so outlines and shadows stay and edges come out clean. Loaded after shop.js.
 "use strict";
 
-// price = what it costs · lvl = level you need to buy it. Things without a price are Road gifts: ROAD (progress.js)
-// says which level hands them over, and load() writes that level into `road`
+// price = what it costs · lvl = level you need to buy it. The styles that used to be level gifts (OLD_GIFTS) are in the shop now:
+// load() gives them a level and a price. Levels hand out decorations instead (progress.js ROAD).
 const STYLES = {
   floor: [
     { id: "concrete", name: "Concrete" },
@@ -111,6 +111,10 @@ const PATTERNS = {
   }),
 };
 
+const OLD_GIFTS = { 2: [["art", "p_hustle"]], 3: [["wall", "navy"]], 4: [["floor", "oak"]], 5: [["art", "heart"]], 6: [["desk", "white"]], 7: [["art", "dartboard"]],
+  8: [["floor", "honey"]], 9: [["art", "n_vibes"]], 10: [["floor", "terrazzo"]], 11: [["wall", "brick"]], 12: [["art", "tv"]], 13: [["art", "star"]], 14: [["floor", "grass"]],
+  15: [["wall", "royal"]], 16: [["art", "logo"]], 17: [["desk", "gold"]], 18: [["floor", "carpet"]], 19: [["floor", "gold"]], 20: [["wall", "gold"], ["art", "crown"]] };
+
 const Office = {
   data: null, mask: null, tab: "floor", key: "", pats: {}, sw: {},
 
@@ -120,7 +124,7 @@ const Office = {
       Office.data = d;
       d.wallRects = d.wallRects.concat(d.glassRects || []);            // a sign can hang on a glass wall too
       d.art.forEach((a) => { a.road = 0; });
-      for (let L = 2; L <= ROAD_MAX; L++) for (const [k, id] of Office.gifts(L)) Office.def(k, id).road = L;
+      for (const [L, gs] of Object.entries(OLD_GIFTS)) for (const [k, id] of gs) { const it = Office.def(k, id); if (it) { it.lvl = +L; it.price = it.price || 60 + L * 40; } }   // buyable from that level
       return Promise.all(d.art.map((a) => loadImg(`assets/style/art/${a.id}.png`).then((i) => { Shop.img[a.id] = i; })));
     }));
     jobs.push(loadImg("assets/style/mask.png?v=4").then((i) => { Office.maskImg = i; }));
@@ -145,12 +149,9 @@ const Office = {
         setTimeout(() => toast(`📦 New meeting room! ${gone.length} thing${gone.length > 1 ? "s" : ""} from that wall dropped into your stuff.`), 2200);
       }
     }
-    let late = 0;
-    for (let L = 2; L <= Math.min(sv.level || 1, ROAD_MAX); L++) if (!Prog.queue.includes(L)) late += Office.giveLevel(L);   // (a level-up still waiting to be shown hands over its own)
-    if (late) setTimeout(() => note(`🎁 ${late} Road reward${late > 1 ? "s" : ""} waiting for you in Office.`), 2600);
     Office.apply();
   },
-  gifts(L) { const r = ROAD[L]; return r && r.gift ? r.gift : []; },
+  gifts() { return []; },               // levels give decorations now, not styles
   giveLevel(L) {                       // hands over that level's things once; returns how many
     const sv = G.save; if (sv.gifts[L]) return 0;
     sv.gifts[L] = true;
@@ -313,19 +314,12 @@ const Office = {
 
   // ---------------------------------------------------------------- the Office window
   open(tab) {
-    if (onPhone()) { if (tab && tab !== "decor") Office.fc = tab; return Shop.open("decor"); }      // a phone: decor lives in the shop, as one tab
-    if (tab) Office.tab = tab;
-    if (Office.tab === "luxe" || Office.tab === "art") Office.tab = "decor";
-    const sv = G.save, t = Office.tab;
-    if (t !== Office.shown) Shop.hold.clear(); Office.shown = t;      // a new page: bought things move to the top
-    const tabs = [["decor", "🪴", "Decor"], ["floor", "🪵", "Floors"], ["wall", "🧱", "Walls"], ["desk", "🖥️", "Desks"]];
-    if (!tabs.some((x) => x[0] === t)) { Office.tab = "decor"; return Office.open(); }
-    const sub = { decor: "Things for the office. Decor and wall art add +1% pay each, luxe pieces pay big.", floor: "Fancy floors raise pay.", wall: "Fancy walls bring more clients.", desk: "Fancy desks make work faster." }[t];
-    const canMove = t === "decor" && sv.decor.length > 0;
-    UI.win({ icon: "🪴", title: "Decor", sub, theme: "t-office", tabs: Fresh.tabs("office", tabs), tab: t, onTab: (k) => Office.open(k),
-      extra: canMove ? `<button class="win-move" data-edit="1">✋ Move things</button>` : "" });
-    document.querySelectorAll(".win-move").forEach((b) => b.onclick = () => { UI.close(); Shop.startPlacing(null); });
-    Office.fill(UI.body(), t);
+    if (tab && Office.SHELF_IDS.includes(tab)) Office.fc = tab;               // floors / walls / desks / luxe / art: open on that shelf
+    else if (tab === "decor") Office.fc = Office.dotted()[0] || Office.fc;
+    if (tab && Office.groupOf(tab) !== tab) Office.fc = Office.groupOf(tab);   // something new: open where it is
+    if (onPhone()) return Shop.open("decor");                               // a phone: decor lives in the shop, as one tab
+    UI.win({ icon: "🪴", title: "Decor", sub: "Make the office yours. Most things add a little pay.", theme: "t-office", fixed: true });
+    Office.fill(UI.body(), "decor");
   },
   // What's inside the window. The Decor tab of the shop on a phone uses it too, with all = true:
   // then floors, walls and desks are in the same list, each with its own filter.
@@ -355,73 +349,111 @@ const Office = {
       });
     };
     if (t === "decor") {
-      const isNew = (id) => Fresh.has(`office:art:${id}`);
-      const art = [...Office.data.art].sort(sorter("art")).map((a) => {
-        const have = sv.decorBag[a.id] || 0, own = Shop.ownedN(a.id), lock = lockOf(a) && !own ? lockOf(a) : "";
-        const c = Prog.cost(Office.price(a));               // got one already (even a Road gift)? buy another
-        const buy = a.road && !own ? "" : `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`;
-        const act = own ? Shop.duo(buy, a.id, have, "Hang") : buy;
-        return Shop.card({ img: Office.pic("art", a.id), name: a.name, own, line: own ? Shop.ownTag(own) : a.road ? "<span>🗺️ Road reward</span>" : "", act, locked: !!lock, lockText: lock, cls: own ? "mine" : a.road ? "gift" : "", fresh: isNew(a.id) });
+      const tabs = Office.tabs(), tids = tabs.map((x) => x[0]), want = Office.fc === "all" || tids.includes(Office.fc) ? Office.fc : Office.groupOf(Office.fc);
+      const fc = want === "all" || tids.includes(want) ? want : "all"; Office.fc = fc;
+      const grid = (cards) => `<div class="c2-grid of-grid">${cards.join("")}</div>`;
+      const fx = (b) => b ? `<span class="dfx">${boostText(...b)}</span>` : "";
+      const PAY1 = ["pay", 0.01];                                         // plain decor and wall art: +1% pay each
+      const place = (id) => { const n = sv.decorBag[id] || 0; return n ? `<button class="suse" data-place="${id}">Place${n > 1 ? ` <i>${n}</i>` : ""}</button>` : `<span class="done-tag">✓ Placed</span>`; };
+      const shelf = (fc) => { let inner = "";
+      if (fc === "mine") {                                                // everything you own, what's still in storage first
+        const ids = Office.mineIds().sort((x, y) => ((sv.decorBag[y] || 0) > 0) - ((sv.decorBag[x] || 0) > 0));
+        inner = ids.length ? grid(ids.map((id) => {
+          const d = Shop.decorDef(id), L = Luxe.def(id);
+          return Shop.card({ img: Shop.img[id].src, name: d.name, line: fx(L ? [L.k, L.v * Math.max(1, Luxe.lv(id))] : DECOR_FX[id] || PAY1), act: place(id), fresh: Fresh.has(`office:decor:${id}`) || Fresh.has(`office:art:${id}`) });
+        })) : `<p class="dempty">Nothing yet. What you buy shows up here.</p>`;
+      } else if (fc === "art") {
+        inner = grid([...Office.data.art].sort((x, y) => !!lockOf(x) - !!lockOf(y) || Office.price(x) - Office.price(y)).map((a) => {
+          const own = Shop.ownedN(a.id), lock = own ? "" : lockOf(a), c = Prog.cost(Office.price(a));
+          return Shop.card({ img: Office.pic("art", a.id), name: a.name, line: fx(PAY1), count: own, act: `<button class="sbuy" data-buy="art:${a.id}" ${sv.money < c ? "disabled" : ""}>${money(c)}</button>`,
+            locked: !!lock, lockText: lock.replace("🔒 ", ""), fresh: Fresh.has(`office:art:${a.id}`) });
+        }));
+      } else if (fc === "level") {                                        // yours, the next few, and level 100 always in sight
+        const mineL = (d) => Shop.ownedN(d.id) > 0, lvl = Object.values(Prog.lvl).filter((d) => d.lv % 10 === 0 || mineL(d)).sort((x, y) => x.lv - y.lv);
+        const soon = lvl.filter((d) => !mineL(d) && d.lv > lv).slice(0, 4), top = lvl.find((d) => d.lv === ROAD_MAX);
+        inner = grid([...lvl.filter(mineL), ...soon, ...(top && !mineL(top) && !soon.includes(top) ? [top] : [])].map((d) => {
+          const own = Shop.ownedN(d.id);
+          return Shop.card({ img: Shop.img[d.id].src, name: d.name, line: fx(DECOR_FX[d.id]), act: own ? place(d.id) : "", locked: !own, lockText: `Level ${d.lv}`,
+            cls: "lvr" + (d.lv === ROAD_MAX ? " lv100" : ""), fresh: Fresh.has(`office:decor:${d.id}`) });
+        }));
+      } else if (fc === "luxe") {
+        inner = `<div class="ds-luxe"></div>`;
+      } else if (STYLES[fc]) {
+        inner = grid(styleCards(fc));
+      } else {                                                            // plants, furniture, rugs, lights, fun: buy one and it goes straight into the office
+        inner = grid(Shop.data.decor.filter((d) => (Office.DECOR_CAT[d.id] || "fun") === fc).sort((x, y) => (sv.day < x.day) - (sv.day < y.day) || x.price - y.price).map((d) => {
+          const lock = sv.day < d.day && !Shop.ownedN(d.id);
+          return Shop.card({ img: Shop.img[d.id].src, name: d.name, line: fx(DECOR_FX[d.id] || PAY1), count: Shop.ownedN(d.id),
+            act: lock ? "" : Shop.priceBtn("decor:" + d.id, d.price, d.day).replace("<button", `<button data-then="${d.id}"`),
+            locked: lock, lockText: `Day ${d.day}`, ribbon: Shop.ribbonFor("decor:" + d.id, d.day), fresh: Fresh.has(`office:decor:${d.id}`) });
+        }));
+      }
+      return inner; };
+      const dots = Office.dotted(), list = Office.shelves();
+      const chips = [["all", "", "All"], ...tabs].map(([k, pic, label]) => `<button class="dchip2 ${k === fc ? "on" : ""} ${pic ? "" : "txt"}" data-fc="${k}">${pic}${label}${dots.includes(k) && k !== fc ? `<i class="ddot"></i>` : ""}</button>`).join("");
+      const SAY = { mine: "Everything you own. Place it anywhere.", art: "Hangs on a wall.", luxe: "Big bonuses. Upgrade each one up to ★5.", level: "One every 10 levels.",
+        floor: "One at a time. Tap Use to switch.", wall: "One at a time. Tap Use to switch.", desk: "One at a time. Tap Use to switch." };
+      const sect = (keys) => list.filter(([k]) => keys.includes(k)).map(([k, , label]) => `<section class="dsec dshelf"><h4>${label}${SAY[k] ? `<small>${SAY[k]}</small>` : ""}</h4>${shelf(k)}</section>`).join("");
+      const content = Office.GROUPS[fc] ? sect(Office.GROUPS[fc])
+        : fc !== "all" ? `${SAY[fc] ? `<p class="dsay">${SAY[fc]}</p>` : ""}<section class="dsec dshelf">${shelf(fc)}</section>`
+        : list.filter(([k]) => k !== "mine").map(([k, , label]) => `<section class="dsec dshelf"><h4>${label}${SAY[k] ? `<small>${SAY[k]}</small>` : ""}</h4>${shelf(k)}</section>`).join("");   // All: every shelf in a row, each with its name
+      body.innerHTML = `<div class="dbar rows"><div class="dchips">${chips}</div>${sv.decor.length ? `<button class="dmove2" data-edit="1" title="Move things around">${Shop.icon("edit")}<span>Move</span></button>` : ""}</div>${content}`;
+      if (body.querySelector(".ds-luxe")) Luxe.renderTab(body.querySelector(".ds-luxe"));
+      bind(body);
+      body.querySelectorAll("[data-buy^='decor:']").forEach((b) => b.onclick = () => {      // a decoration: buy it and place it right away
+        const id = b.dataset.then, n0 = sv.decorBag[id] || 0;
+        Shop.buy(b.dataset.buy);
+        if ((sv.decorBag[id] || 0) > n0) { Shop.close(); Shop.startPlacing(id); }
       });
-      const CATS = [["all", "✨", "All"], ["plants", "🌿", "Plants"], ["furniture", "🛋️", "Furniture"], ["rugs", "🧶", "Rugs"], ["lights", "💡", "Lights"], ["fun", "🎮", "Fun"], ["art", "🖼️", "Wall art"], ["luxe", "💎", "Luxe"],
-        ...(all ? [["floor", "", "Floors"], ["wall", "", "Walls"], ["desk", "", "Desks"]] : []), ["mine", "✓", "Owned"]];
-      const th = (src) => src ? `<img class="dc-th" src="${src}" alt="">` : "", di = (id) => th(Shop.img[id] && Shop.img[id].src);
-      const CHIPS = !all ? CATS : [["all", "", "All", "#2fb36b"], ["best", Phone.em("star"), "Best bonus", "#e8a317"], ["can", Phone.em("coin"), "Can buy", "#2fb36b"], ["mine", Phone.em("backpack"), "Owned", "#1fa7a0"],
-        ["plants", Phone.em("plant"), "Plants", "#3aa655"], ["furniture", di("armchair"), "Furniture", "#b8763a"], ["rugs", di("roundrug"), "Rugs", "#e0578f"], ["lights", di("lamp"), "Lights", "#f0a01e"], ["fun", Phone.em("pong"), "Fun", "#8a5cf6"],
-        ["art", th(Office.data.art[0] && Office.pic("art", Office.data.art[0].id)), "Wall art", "#3d7be0"], ["luxe", Phone.em("gem"), "Luxe", "#9a6bff"],
-        ["floor", th(Office.pic("floor", STYLES.floor[0].id)), "Floors", "#7a8aa0"], ["wall", th(Office.pic("wall", STYLES.wall[0].id)), "Walls", "#c4705a"], ["desk", Phone.em("monitor"), "Desks", "#5b7be0"]];
-      const fc = Office.fc || "all", ic = (e) => all ? "" : e + " ";            // a phone: words only, no emoji
-      const KIND = { floor: ["Floors", "raise pay"], wall: ["Walls", "bring more clients"], desk: ["Desks", "make work faster"] };
-      body.innerHTML = `<div class="dfilt">${all ? `<div class="dfrow">` : ""}<label class="dsearch">${all ? Shop.icon("search") : "<span>🔍</span>"}<input type="search" placeholder="${all ? "Search…" : "Search decor…"}" value="${(Office.fq || "").replace(/"/g, "")}"></label>${all ? `${sv.decor.length ? `<button class="dmove" data-edit="1" title="Move things" aria-label="Move things">${Shop.icon("edit")}</button>` : ""}</div>` : ""}
-          <div class="dchips">${CHIPS.map(([k, e, l, c]) => `<button class="dchip ${k === fc ? "on" : ""}" data-fc="${k}"${c ? ` style="--cc:${c}"` : ""}>${all ? e : `<span>${e}</span>`}${l}</button>`).join("")}</div></div>
-        <p class="dnone" hidden>Nothing here yet. Try another filter.</p>
-        <section class="dsec"><h4>${ic("🪴")}Decoration <small>+1% pay each</small></h4><div class="ds-decor"></div></section>
-        <section class="dsec"><h4>${ic("🖼️")}Wall art <small>+1% pay each</small></h4><div class="ds-art"><div class="c2-grid of-grid">${art.join("")}</div></div></section>
-        <section class="dsec lux"><h4>${ic("💎")}Luxe <small>one of each · big bonuses</small></h4><div class="ds-luxe"></div></section>
-        ${all ? Object.keys(KIND).map((k) => `<section class="dsec" data-k="${k}"><h4>${KIND[k][0]} <small>${KIND[k][1]}</small></h4><div class="c2-grid of-grid">${styleCards(k).join("")}</div></section>`).join("") : ""}`;
-      const centre = (c) => { const row = c && c.parentNode; if (row) row.scrollLeft += c.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - c.offsetWidth) / 2; };     // the filter you picked, in the middle of the row
-      const was = Shop.tab; Shop.tab = "decor"; Office.filling = true; Shop.renderTab(body.querySelector(".ds-decor")); Office.filling = false; Shop.tab = was;
-      bind(body.querySelector(".ds-art"));
-      Luxe.renderTab(body.querySelector(".ds-luxe"));
-      if (all) { body.querySelectorAll(".dsec[data-k], .dfrow").forEach(bind); for (const k of Object.keys(KIND)) Fresh.seen(`office:${k}:`); centre(body.querySelector(".dchip.on")); }
-      Fresh.seen("office:decor:");
-      const inp = body.querySelector(".dsearch input");
-      inp.oninput = () => { Office.fq = inp.value; Office.filter(body); };
-      body.querySelectorAll("[data-fc]").forEach((b) => b.onclick = () => { sfx("pop"); Office.fc = b.dataset.fc; body.querySelectorAll(".dchip").forEach((c) => c.classList.toggle("on", c === b)); Office.filter(body); if (all) { centre(b); body.scrollTop = 0; } });
-      Office.filter(body);
-      const row = all && body.querySelector(".dchips");            // a phone: the row of filters fades out on the side that has more
-      if (row) { const fade = () => { row.classList.toggle("fl", row.scrollLeft > 4); row.classList.toggle("fr", row.scrollLeft < row.scrollWidth - row.clientWidth - 4); }; row.addEventListener("scroll", fade, { passive: true }); fade(); }
+      body.querySelectorAll("[data-fc]").forEach((b) => b.onclick = () => { sfx("pop"); Office.fc = b.dataset.fc; Office.fill(body, "decor"); body.scrollTop = 0; });
+      for (const k of Office.GROUPS[fc] || [fc]) Office.seenShelf(k);
+      const row = body.querySelector(".dchips"), on = row.querySelector(".on");          // the shelf you picked stays in sight, the row fades on the side that has more
+      if (on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+      const fade = () => { row.classList.toggle("fl", row.scrollLeft > 4); row.classList.toggle("fr", row.scrollLeft < row.scrollWidth - row.clientWidth - 4); };
+      row.addEventListener("scroll", fade, { passive: true }); fade();
       return;
     }
     body.innerHTML = `<div class="c2-grid of-grid">${styleCards(t).join("")}</div>`;
     Fresh.show(body); Fresh.seen(`office:${t}:`);
     bind(body);
   },
-  // ---------------------------------------------------------------- Decor filters: what kind of thing each piece is
+  // ---------------------------------------------------------------- Decor shelves: what kind of thing each piece is
   DECOR_CAT: { plant: "plants", monstera: "plants", cactus: "plants", bonsai: "plants", lamp: "lights", lavalamp: "lights", neon: "lights",
     rug: "rugs", roundrug: "rugs", runner: "rugs", pawrug: "rugs", razemat: "rugs", mossrug: "rugs", checker: "rugs", nonarug: "rugs", rainbow: "rugs", persian: "rugs", nonaxraze: "rugs", teamrug: "rugs",
     beanbag: "furniture", bookshelf: "furniture", armchair: "furniture", fridge: "furniture", vending: "furniture", cattree: "furniture" },
-  filter(body) {
-    const sv = G.save, q = (Office.fq || "").trim().toLowerCase(), fc = Office.fc || "all", info = {};
-    const mineD = (id) => (sv.decorBag[id] || 0) > 0 || sv.decor.some((o) => o.id === id);
-    for (const d of Shop.data.decor) info[d.name] = { cat: Office.DECOR_CAT[d.id] || "fun", mine: mineD(d.id), fx: (DECOR_FX[d.id] || [0, 0])[1] };
-    for (const a of Office.data.art) info[a.name] = { cat: "art", mine: mineD(a.id) };
-    for (const L of LUXE) info[L.name] = { cat: "luxe", mine: Luxe.lv(L.id) > 0, fx: L.v };
-    let any = false;
-    const WORD = { plants: "plants", furniture: "furniture", rugs: "rugs", lights: "lights lamps", art: "wall art", luxe: "luxe", floor: "floors", wall: "walls paint", desk: "desks" };
-    body.querySelectorAll(".dsec").forEach((sec) => {
-      let n = 0;
-      const k = sec.dataset.k, st = k && STYLES[k];              // a floors / walls / desks section (the shop on a phone)
-      sec.querySelectorAll(".c2").forEach((c) => {
-        const nm = (c.querySelector(".c2-name") || {}).textContent || "", sx = st && st.find((x) => x.name === nm);
-        const it = st ? { cat: k, mine: !!sx && Office.owned(k, sx.id), fx: sx && sx.boost ? sx.boost[1] : 0 } : info[nm] || { cat: "fun" };
-        const ok = (fc === "all" || (fc === "mine" ? it.mine : fc === "best" ? it.fx > 0 : fc === "can" ? !!c.querySelector(".sbuy:not([disabled])") : it.cat === fc)) && (!q || nm.toLowerCase().includes(q) || (onPhone() && (WORD[it.cat] || "").includes(q)));
-        c.hidden = !ok; if (ok) n++;
-        c.style.order = fc === "best" ? (c.classList.contains("locked") ? 1 : -Math.round((it.fx || 0) * 1000)) : "";      // Best bonus: the biggest one first
-      });
-      sec.hidden = !n; if (n) any = true;
-    });
-    const none = body.querySelector(".dnone"); if (none) none.hidden = any;
+  GROUPS: { decor: ["plants", "furniture", "lights", "fun", "rugs", "art"], room: ["floor", "wall", "desk"] },
+  groupOf(k) { for (const g in Office.GROUPS) if (Office.GROUPS[g].includes(k)) return g; return k; },
+  tabs() {                             // the row of tabs: Yours, Decor, Room, Luxe, Rewards
+    const by = Object.fromEntries(Office.shelves().map((x) => [x[0], x]));
+    return [by.mine, ["decor", by.plants[1], "Decor"], ["room", by.floor[1], "Room"], by.luxe, ["level", by.level[1], "Rewards"]].filter(Boolean);
+  },
+  SHELF_IDS: ["mine", "plants", "furniture", "rugs", "lights", "fun", "art", "luxe", "level", "floor", "wall", "desk"],
+  shelves() {                          // [id, little picture, name, colour]. "Yours" only once you own something
+    const th = (src) => src ? `<img class="dc-th" src="${src}" alt="">` : "", di = (id) => th(Shop.img[id] && Shop.img[id].src), em = (k) => Phone.em(k);
+    return [["mine", em("backpack"), "Yours", "#1fa7a0"], ["plants", em("plant"), "Plants", "#3aa655"], ["furniture", di("armchair"), "Furniture", "#b8763a"],
+      ["rugs", di("roundrug"), "Rugs", "#e0578f"], ["lights", di("lamp"), "Lights", "#f0a01e"], ["fun", em("pong"), "Fun", "#8a5cf6"],
+      ["art", th(Office.data.art[0] && Office.pic("art", Office.data.art[0].id)), "Wall art", "#3d7be0"], ["luxe", em("gem"), "Luxe", "#9a6bff"], ["level", di("bronzecup"), "Level rewards", "#e8a317"],
+      ["floor", th(Office.pic("floor", STYLES.floor[0].id)), "Floors", "#7a8aa0"], ["wall", th(Office.pic("wall", STYLES.wall[0].id)), "Walls", "#c4705a"], ["desk", em("monitor"), "Desks", "#5b7be0"]]
+      .filter(([k]) => k !== "mine" || Office.mineIds().length);
+  },
+  mineIds() {                          // every decoration you own: in storage or in the office
+    const sv = G.save, ids = new Set([...Object.keys(sv.decorBag || {}).filter((id) => sv.decorBag[id] > 0), ...(sv.decor || []).map((o) => o.id)]);
+    return [...ids].filter((id) => Shop.img[id] && Shop.decorDef(id));
+  },
+  shelfOf(key) {                       // a "new" mark (office:<kind>:<id>): the shelf it is on
+    const [, kind, id] = key.split(":"), sv = G.save;
+    if (STYLES[kind]) return kind;
+    if ((sv.decorBag[id] || 0) > 0) return "mine";                     // waiting in storage: Yours, where you place it
+    if (kind === "luxe" || Luxe.def(id)) return "luxe";
+    if (kind === "art" || Office.artDef(id)) return "art";
+    if (Prog.lvl[id]) return "level";
+    return Office.DECOR_CAT[id] || "fun";
+  },
+  dotted() { const s = new Set(Fresh.keys("office:").map((k) => Office.groupOf(Office.shelfOf(k)))); return ["mine", "decor", "room", "luxe", "level"].filter((k) => s.has(k)); },
+  seenShelf(fc) {                      // you looked at that shelf: its "new" marks go (the cards keep their glow until the next redraw)
+    const all = Fresh.all(); let n = 0;
+    for (const k of Fresh.keys("office:")) if (Office.shelfOf(k) === fc || (fc === "all" && Office.shelfOf(k) !== "mine")) { delete all[k]; n++; }
+    if (n) { saveProgress(); Shop.renderDock(); }
   },
   price(it) { return it.price || (it.road ? 40 + it.road * 30 : 0); },     // Road gifts are free once; another copy costs a little
   // try a floor / wall / desk on the real office for a few seconds, then it goes back

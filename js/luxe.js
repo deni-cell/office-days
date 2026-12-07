@@ -16,10 +16,13 @@ const BOOST = {
   vip:   { icon: "👑", word: "more VIPs" },
   safe:  { icon: "💸", word: "Money Printer speed" },      // the Money Printer (Perks → Money) runs that much faster
   walk:  { icon: "👟", word: "walk speed" },
+  all:   { icon: "✨", word: "everything" },             // level 100's statue: the same bonus on every kind below (ALL_FX)
   tire:  { icon: "⚡", word: "Tire", slow: true },          // these three: the bar drains that much slower
   thirst: { icon: "💧", word: "Thirst", slow: true },
   hunger: { icon: "🍔", word: "Hunger", slow: true },
 };
+const ALL_FX = ["pay", "xp", "flow", "speed", "walk", "calm"];       // what "everything" means
+const ALL_WORDS = "pay, XP, clients, work speed, walk speed and client patience";
 const bigMoney = (n) => n >= 1e6 ? "$" + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, "") + "M" : n >= 1e5 ? "$" + Math.round(n / 1e3) + "k" : money(n);
 const cashDay = () => 1 + 0.15 * Math.max(0, ((G.save && G.save.day) || 1) - 1);          // money-per-minute grows with the day
 const boostText = (k, v) => k === "cash" ? `💵 +${bigMoney(Math.round(v * cashDay()))} a minute` : BOOST[k].slow ? `${BOOST[k].icon} ${BOOST[k].word} ${Math.round(v * 100)}% slower` : `${BOOST[k].icon} +${Math.round(v * 100)}% ${BOOST[k].word}`;
@@ -315,11 +318,12 @@ STYLES.desk.push(
 );
 
 const Boost = {
-  sum(k) {                             // one kind of bonus from everything you own (luxe decor counts while it's placed)
+  sum(k) {                             // one kind of bonus from everything you own: placed or still in your bag, it counts the same
     const sv = G.save; if (!sv) return 0;
     let v = 0;
-    for (const o of sv.decor || []) { const L = Luxe.def(o.id); if (L && L.k === k) v += L.v * Luxe.lv(o.id); }
-    if (typeof DECOR_FX !== "undefined") for (const id of new Set((sv.decor || []).map((o) => o.id))) { const f = DECOR_FX[id]; if (f && f[0] === k) v += f[1]; }
+    const owned = new Set([...(sv.decor || []).map((o) => o.id), ...Object.keys(sv.decorBag || {}).filter((id) => sv.decorBag[id] > 0)]);
+    for (const id of owned) { const L = Luxe.def(id); if (L && L.k === k) v += L.v * Luxe.lv(id); }
+    if (typeof DECOR_FX !== "undefined") for (const id of owned) { const f = DECOR_FX[id]; if (f && (f[0] === k || (f[0] === "all" && ALL_FX.includes(k)))) v += f[1]; }
     for (const kind of ["floor", "wall", "desk"]) { const s = Office.def(kind, (sv.style || {})[kind]); if (s && s.boost && s.boost[0] === k) v += s.boost[1]; }
     for (let i = 1; i <= (sv.manager || 0); i++) { const m = MANAGER_LV[i]; if (m && m.k === k) v += m.v; }
     for (const [id, S] of Object.entries(SERVICES)) if (S.k === k && sv.services && sv.services[id]) v += S.v;
@@ -525,13 +529,13 @@ const Luxe = {
       if (!n) act = `<button class="sbuy" data-lbuy="${L.id}" ${sv.money < L.price ? "disabled" : ""}>${bigMoney(L.price)}</button>`;
       else {
         const up = n < LUXE_MAX ? `<button class="sbuy" data-lup="${L.id}" ${sv.money < Luxe.upCost(L.id) ? "disabled" : ""}>⬆ ${bigMoney(Luxe.upCost(L.id))}</button>` : `<span class="done-tag">✓ Max</span>`;
-        act = (inBag ? `<button class="suse" data-place="${L.id}" title="Place it to turn it on">Place</button>` : "") + up;
+        act = (inBag ? `<button class="suse" data-place="${L.id}" title="Put it in your office">Place</button>` : "") + up;
       }
       const why = !n && L.id !== "massage" ? Boost.useless(L.k) : "";
       return Shop.card({ img: Shop.img[L.id].src, name: L.name, line, act, count: 0, cls: "lx " + (n ? "owned mine" : ""), fresh: isNew(L.id) && !why, locked: !!why, lockText: why });
     });
     const pills = Boost.pills();
-    body.innerHTML = `${pills ? `<div class="hintline lx-head"><span>${pills}</span></div>` : ""}<div class="c2-grid">${cards.join("")}</div>`;
+    body.innerHTML = `${pills ? `<div class="hintline lx-head"><span>${pills}</span></div>` : ""}<div class="c2-grid of-grid">${cards.join("")}</div>`;
     body.querySelectorAll("[data-lbuy]").forEach((b) => b.onclick = () => Luxe.buy(b.dataset.lbuy));
     body.querySelectorAll("[data-lup]").forEach((b) => b.onclick = () => Luxe.upgrade(b.dataset.lup));
   },
@@ -540,7 +544,7 @@ const Luxe = {
     const sv = G.save, L = Luxe.def(id);
     if (Luxe.lv(id) || sv.money < L.price || (id !== "massage" && Boost.useless(L.k))) return;
     sv.money -= L.price; sv.luxe[id] = 1; sv.decorBag[id] = 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    note(`💎 <b>${L.name}</b> is yours! Place it to get ${boostText(L.k, L.v)}.`);
+    note(`💎 <b>${L.name}</b> is yours! ${boostText(L.k, L.v)}, starting now.`);
     Shop.close(); Shop.startPlacing(id);
   },
   upgrade(id) {
@@ -551,43 +555,14 @@ const Luxe = {
     Shop.refresh();
   },
 
-  // ---------------------------------------------------------------- Agency → 🖥️ Desks
-  renderDesks(body) {
-    body.innerHTML = `<div class="tm2-grid">${TEAM_ORDER.map((n) => {
-      const L = Luxe.setup(n), cur = SETUPS[L], nx = SETUPS[L + 1];
-      return `<div class="tm2 ds ${nx ? "" : "maxed"} ${Agency.nw("all")}">${Agency.rib("all")}<img src="${portraitURL(n)}" alt=""><b>${n}</b>
-        ${UI.pips(L, SETUPS.length - 1)}<span class="ds-now">${cur.icon} ${cur.name}${cur.pay ? ` · +${Math.round(cur.pay * 100)}%` : ""}</span>
-        <small class="nx-line">${nx ? `Next desk<b>${nx.icon} +${Math.round(nx.pay * 100)}% task pay</b>` : `<b>💰 +${Math.round(cur.pay * 100)}% task pay</b>`}</small>
-        ${nx ? `<button class="sbuy" data-setup="${n}" ${G.save.money < nx.cost ? "disabled" : ""}>${bigMoney(nx.cost)}</button>` : `<span class="done-tag">✓ Best desk</span>`}</div>`;
-    }).join("")}</div>`;
-    body.querySelectorAll("[data-setup]").forEach((b) => b.onclick = () => Luxe.buySetup(b.dataset.setup));
-  },
-  buySetup(n) {
-    const sv = G.save, L = Luxe.setup(n), nx = SETUPS[L + 1];
-    if (!nx || sv.money < nx.cost) return;
-    sv.money -= nx.cost; sv.setup[n] = L + 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    note(`${nx.icon} <b>${n}</b> got a ${nx.name}! Their tasks pay +${Math.round(nx.pay * 100)}%.`);
-    Agency.open();
-  },
-  turboCard(n) {                       // the bottom of a maxed teammate's card in Agency → Team
-    const k = Luxe.turbo(n), c = TURBO_COST[k];
-    return `<small>⚡ Speed ${k}/${TURBO_COST.length} · a task in ${Luxe.autoTime(n).toFixed(1)}s</small>` +
-      (c ? `<button class="sbuy" data-turbo="${n}" ${G.save.money < c ? "disabled" : ""}>⚡ ${bigMoney(c)}</button>` : `<span class="done-tag">✓ Top speed</span>`);
-  },
-  buyTurbo(n) {
-    const sv = G.save, k = Luxe.turbo(n), c = TURBO_COST[k];
-    if (c == null || sv.money < c || Agency.lv(n) < 5) return;
-    sv.money -= c; sv.turbo[n] = k + 1; sfx("done"); Prog.ev("buy"); saveProgress(); updateHUD();
-    note(`⚡ <b>${n}</b> is speed ${k + 1}: a task in ${Luxe.autoTime(n).toFixed(1)}s.`);
-    Agency.open();
-  },
+  // (the desk and speed upgrades are bought in Perks → Team now: Agency.crew / CREW in agency.js)
 };
 
 // ---------------------------------------------------------------- luxe pieces you can use. Walk close: a card shows what it does and its level.
 // Press E: sit on it, grab something, shake it… Things that give you something work a few times a day.
 const LUXE_PLAY = {
   popcorn:   { label: "Grab some popcorn 🍿", per: 3, go: (o) => { const h0 = G.hunger; G.hunger = Math.max(G.hunger, Math.min(SNACK_CAP, G.hunger + 12)); return G.hunger > h0 ? `🍿 +${Math.round(G.hunger - h0)} 🍔` : "🍿 nom"; } },
-  espresso:  { label: "Pull an espresso ☕", per: 3, go: () => { const e0 = G.energy; G.energy = Math.min(100, G.energy + 20); return `☕ +${Math.round(G.energy - e0)} ⚡`; } },
+  espresso:  { label: "Pull an espresso ☕", per: 3, go: () => { pep(40); return "☕ Speed boost"; } },
   moneytree: { label: "Shake the Money Tree 🌳", per: 1, go: (o) => { const n = Math.max(1, Math.round(Luxe.perMin("moneytree") * 3)); G.save.money += n; Luxe.rain(o, "💵"); return `💵 +${bigMoney(n)}`; } },
   massage:   { label: "Sit in the massage chair 💆", sit: 2, line: "💆 Ahhh… recharging twice as fast." },
   server:    { label: "Check the servers 🖥️", go: () => { say(pick(["🖥️ All systems green. The team flies.", "🖥️ 99.99% uptime. Nice.", "🖥️ The fans hum a little song.", "🖥️ Someone named a server 'Nona'. Fair."])); return null; } },
@@ -600,13 +575,13 @@ const LUXE_PLAY = {
   fountain:  { label: "Toss a coin & make a wish 🪙", per: 1, go: (o) => {
     Luxe.rain(o, "💎"); const r = Math.floor(Math.random() * 3);
     if (r === 0) { Prog.addXP(25); return "🌠 Wish: +25 XP"; }
-    if (r === 1) { G.energy = 100; return "🌠 Wish: full energy ⚡"; }
+    if (r === 1) { pep(90, 60); return "🌠 Wish: speed + focus"; }
     const n = Math.max(50, Math.round(Boost.sum("cash") * cashDay() * 2) || Math.round(80 * cashDay())); G.save.money += n; return `🌠 Wish: +${bigMoney(n)}`; } },
   throne:    { label: "Sit on the throne 👑", sit: 1, line: "👑 Ruling the office from here." },
-  jukebox:   { label: "Play a song 🎶", per: 3, go: (o) => { Luxe.melody(); Luxe.rain(o, "🎵"); const e0 = G.energy; G.energy = Math.min(100, G.energy + 10); return `🎶 +${Math.round(G.energy - e0)} ⚡`; } },
-  aquarium:  { label: "Watch the fish 🐠", per: 2, go: (o) => { Luxe.rain(o, "🫧"); const e0 = G.energy; G.energy = Math.min(100, G.energy + 15); return `🐠 So calm… +${Math.round(G.energy - e0)} ⚡`; } },
+  jukebox:   { label: "Play a song 🎶", per: 3, go: (o) => { Luxe.melody(); Luxe.rain(o, "🎵"); pep(25); return "🎶 Speed boost"; } },
+  aquarium:  { label: "Watch the fish 🐠", per: 2, go: (o) => { Luxe.rain(o, "🫧"); pep(0, 45); return "🐠 So calm… focus"; } },
   arcade:    { label: "Play a round 🕹️", per: 2, go: (o) => { const n = 8 + Math.floor(Math.random() * 13); Prog.addXP(n); Luxe.rain(o, "⭐"); return n >= 17 ? `🕹️ HIGH SCORE! +${n} XP` : `🕹️ +${n} XP`; } },
-  champagne: { label: "Pour a glass 🥂", per: 1, go: (o) => { G.energy = 100; Luxe.rain(o, "🥂"); say("🥂 Cheers to the team!"); return "🥂 Full energy ⚡"; } },
+  champagne: { label: "Pour a glass 🥂", per: 1, go: (o) => { pep(90, 90); Luxe.rain(o, "🥂"); say("🥂 Cheers to the team!"); return "🥂 Speed + focus"; } },
   vault:     { label: "Open the vault 🔐", per: 1, go: (o) => { const n = Math.max(1, Math.round(Luxe.perMin("vault") * 4)); G.save.money += n; Luxe.rain(o, "🪙"); return `🔐 +${bigMoney(n)}`; } },
   jet:       { label: "Plan a trip ✈️", go: () => { say(pick(["✈️ Next stop: client meeting in Dubai.", "✈️ Fuelled up and ready, boss.", "✈️ First class only. Obviously.", "✈️ Nona has her own seat."])); return null; } },
   diamond:   { label: "Admire the diamond 💎", per: 1, go: (o) => { Prog.addXP(40); Luxe.rain(o, "💎"); return "💎 +40 XP"; } },

@@ -40,6 +40,8 @@ const SAFE_RATE = [
   { rate: 1400000, cost: 4000000,  need: 20 },
   { rate: 3500000, cost: 10000000, need: 20 },
 ];
+// one upgrade (Perks → Money): each level is the next printer speed and the next tray together, priced as both
+const SAFE_LV = SAFE_CAP.map((c, i) => ({ cap: c.cap, rate: SAFE_RATE[i].rate, cost: i ? c.cost + SAFE_RATE[i].cost : 0, need: i ? Math.max(c.need, SAFE_RATE[i].need) : 1 }));
 const shortMoney = (n) => n >= 1e6 ? "$" + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, "") + "M" : n >= 1e4 ? "$" + Math.round(n / 1e3) + "k" : money(n);
 
 // pixel art for the dock button and the cards (same 16×16 format as the other dock icons)
@@ -57,7 +59,11 @@ Shop.ICONS.coins = ["................", "................", "....KKKKKKKK....", 
 
 const Safe = {
   greeted: false, tick: 0, wasFull: false, timer: 0,
-  init() { const sv = G.save; sv.safe = sv.safe || { cap: 0, rate: 0, amt: 0, at: Date.now() }; },
+  init() {
+    const sv = G.save; sv.safe = sv.safe || { cap: 0, rate: 0, amt: 0, at: Date.now() };
+    const L = Math.max(sv.safe.cap || 0, sv.safe.rate || 0); sv.safe.cap = sv.safe.rate = L;      // older saves had two upgrades: you keep the higher one for both
+  },
+  next() { return SAFE_LV[G.save.safe.cap + 1] || null; },
   on() { const sv = G.save; return !!(sv && sv.safe && sv.shopTour && Shop.unlocked()); },
   cap() { return SAFE_CAP[G.save.safe.cap].cap; },
   rate() { return SAFE_RATE[G.save.safe.rate].rate * Prog.safeMult(); },
@@ -103,7 +109,7 @@ const Safe = {
         <div class="sw-safe"><div class="sw-coins">${coins}</div>${Shop.icon("printer")}</div>
         <p class="sw-lead">Your Money Printer made</p>
         <div class="sw-amt">+<b>$0</b></div>
-        ${full ? `<p class="sw-full">The tray is full! Make it bigger in Perks → Money to earn more.</p>` : ""}
+        ${full ? `<p class="sw-full">The tray is full! Upgrade the printer in Perks → Money to earn more.</p>` : ""}
         <button class="sw-btn">Collect ${money(total)}</button></div></div>`);
     $("#modal-card").classList.add("swel"); $("#modal").classList.add("dim");
     const el = card.querySelector(".sw-amt b"); let k = 0;
@@ -122,12 +128,12 @@ const Safe = {
     saveProgress(); updateHUD(); Shop.renderDock();
     if ($(".sf-body")) Agency.open("safe");
   },
-  up(key) {
-    const sv = G.save, s = sv.safe, LV = key === "cap" ? SAFE_CAP : SAFE_RATE, nx = LV[s[key] + 1];
+  up() {
+    const sv = G.save, s = sv.safe, nx = Safe.next();
     if (!nx || sv.level < nx.need || sv.money < nx.cost) return;
     Safe.sync();                       // what came in so far counts at the old level
-    sv.money -= nx.cost; s[key]++; sfx("coin"); setTimeout(() => sfx("done"), 150);
-    note(key === "cap" ? `💸 Bigger tray: it holds <b>${money(nx.cap)}</b> now.` : `💸 Faster printer: <b>${money(nx.rate)}</b> an hour now.`);
+    sv.money -= nx.cost; s.cap++; s.rate++; sfx("coin"); setTimeout(() => sfx("done"), 150);
+    note(`💸 Printer upgraded: <b>${money(nx.rate)}</b> an hour, holds <b>${shortMoney(nx.cap)}</b>.`);
     Safe.wasFull = Safe.full(); Prog.ev("buy");
     saveProgress(); updateHUD(); Shop.renderDock(); Agency.open("safe");
   },
@@ -136,17 +142,11 @@ const Safe = {
   open() { Agency.open("safe"); },
   render() {
     const body = $(".sf-body"), sv = G.save, s = sv.safe; if (!body) return;
-    const track = (key, LV, art, title, small, txt) => {
-      const L = s[key], nx = LV[L + 1];
-      const act = !nx ? "" : sv.level < nx.need ? `<span class="need">🔒 Level ${nx.need}</span>`
-        : `<button class="sbuy" data-sf="${key}" ${sv.money < nx.cost ? "disabled" : ""}>${shortMoney(nx.cost)}</button>`;
-      return UI.lvCard("owned", Shop.icon(art), title, small, L + 1, LV.length,
-        UI.levels("sf:" + key, LV.map((m) => ({ text: txt(m), cost: m.cost, need: m.need })), L + 1, act, { replace: true, fmt: shortMoney }));
-    };
-    const how = `<div class="sf-how"><b class="sf-how-t">Prints money while you're away</b><div class="sf-steps">
-        <div class="sf-step"><span class="sf-si">${Shop.icon("sleep")}</span><b>Close the game</b><small>Sleep, go out, anything</small></div><i class="sf-arr">›</i>
-        <div class="sf-step"><span class="sf-si">${Shop.icon("printer")}</span><b>It keeps printing</b><small>+${shortMoney(Safe.rate())} every hour</small></div><i class="sf-arr">›</i>
-        <div class="sf-step"><span class="sf-si">${Shop.icon("coins")}</span><b>Come back, collect</b><small>Up to ${shortMoney(Safe.cap())}</small></div></div></div>`;
+    const L = s.cap, nx = SAFE_LV[L + 1];
+    const act = !nx ? "" : sv.level < nx.need ? `<span class="need">🔒 Level ${nx.need}</span>`
+      : `<button class="sbuy" data-sf="lv" ${sv.money < nx.cost ? "disabled" : ""}>${shortMoney(nx.cost)}</button>`;
+    const upCard = UI.lvCard("owned", Shop.icon("printer"), "Upgrade printer", "prints faster, holds more", L + 1, SAFE_LV.length,
+      UI.levels("sf:lv", SAFE_LV.map((m) => ({ text: `${shortMoney(m.rate)}/h · holds ${shortMoney(m.cap)}`, cost: m.cost, need: m.need })), L + 1, act, { replace: true, fmt: shortMoney }));
     // the machine itself: bills flying out, the number ticking up in real time, how full the tray is, one big Collect
     body.innerHTML = `<div class="mp-hero">
         <div class="mp-top"><span class="mp-live"><i></i><b>PRINTING</b></span><span class="mp-rate"></span></div>
@@ -156,10 +156,9 @@ const Safe = {
         <div class="mp-line"><span class="sf-of"></span><span class="sf-line"></span></div>
         <button class="jbtn collect sf-get"></button>
         <small class="mp-note">🌙 Keeps printing while the game is closed</small></div>
-      ${track("rate", SAFE_RATE, "printer", "Faster printer", `more money every hour`, (m) => `${shortMoney(m.rate)} an hour`)}
-      ${track("cap", SAFE_CAP, "coins", "Bigger tray", `holds more while you're away`, (m) => `Holds ${shortMoney(m.cap)}`)}` + how;
+      ${upCard}`;
     body.querySelector(".sf-get").onclick = () => Safe.collect();
-    body.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => Safe.up(b.dataset.sf));
+    body.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => Safe.up());
     Safe.paintHero();
   },
   paintHero() {                        // runs ten times a second while the page is open: you watch the money come in
